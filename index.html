@@ -231,10 +231,13 @@ img,svg{max-width:100%}
 @media (max-width:640px){
  .db-wide{display:none}.db-hint{display:none}
  .db-mini{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
- .dbm{font:inherit;display:flex;align-items:center;gap:10px;padding:11px 14px;background:var(--bg);border:0;border-bottom:1px solid var(--line);text-align:left;color:var(--text);cursor:pointer}
+ .dbm{display:flex;flex-direction:column;gap:3px;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line);color:var(--text);cursor:pointer}
  .dbm:last-child{border-bottom:0}
- .dbm b{min-width:56px;font-size:15px}
- .dbm .muted{flex:1;font-size:14px}
+ .dbm-1{display:flex;align-items:center;gap:8px}
+ .dbm-1 b{min-width:56px;font-size:15px}
+ .dbm-1 .muted{flex:1;font-size:14px}
+ .dbm-2{display:flex;gap:14px;font-size:13px;color:var(--muted);padding-left:0}
+ .dbm-2 a{color:var(--accent);text-decoration:none;font-weight:600}
 }
 body.wide .wrap{max-width:1440px}
 body.wide header>div{max-width:1440px !important}
@@ -587,7 +590,10 @@ longPaint();
   inp.addEventListener("change",()=>{const val=inp.value.trim();if(k==="name"&&!val){inp.value=s.name;return}save(s.id,k,val)});
   return el("td",null,inp)}
  function paint(){const L=rows();box.replaceChildren(el("table",{class:"tbl dbt"},el("tr",null,el("th",{text:"번호"}),DBCOLS.map(c=>el("th",{text:c[1]}))),L.map((s,i)=>el("tr",null,el("td",{class:"n"},el("button",{class:"btn sm ghost",style:"padding:2px 6px",title:"자세히",onclick:()=>openStudent(s.id),text:String(i+1)})),DBCOLS.map(c=>cell(s,c))))))}
- function paintMini(){const L=rows();mini.replaceChildren(...(L.length?L.map(s=>el("button",{class:"dbm",onclick:()=>openStudent(s.id)},el("b",{text:s.name}),el("span",{class:"muted",text:s.teacher?s.teacher+" 반":"미배정"}),el("span",{class:"tag"+(s.status==="장결"?" red":s.status==="재적"?"":""),text:s.grade||"–"}),s.status!=="재적"?el("span",{class:"tag red",text:s.status}):null)):[el("div",{class:"notice",text:"해당하는 학생이 없어요."})]))}
+ function paintMini(){const L=rows();mini.replaceChildren(...(L.length?L.map(s=>{const ph=(s.phone||"").trim();const tel=ph.replace(/[^0-9+]/g,"");
+  return el("div",{class:"dbm",role:"button",tabindex:"0",onclick:()=>openStudent(s.id)},
+   el("div",{class:"dbm-1"},el("b",{text:s.name}),el("span",{class:"muted",text:s.teacher?s.teacher+" 반":"미배정"}),el("span",{class:"tag",text:s.grade||"–"}),s.status!=="재적"?el("span",{class:"tag red",text:s.status}):null),
+   el("div",{class:"dbm-2"},el("span",{text:s.birthDate?s.birthDate.replace(/-/g,"."):"생년월일 –"}),ph?el("a",{href:"tel:"+tel,onclick:e=>e.stopPropagation(),text:ph}):el("span",{class:"muted",text:"연락처 –"})))}):[el("div",{class:"notice",text:"해당하는 학생이 없어요."})]))}
  paint();paintMini()}
 function openStudent(id,prefill){
 const d=id?S.students[id]:Object.assign({name:"",grade:"중1",teacher:"",status:"재적",birthday:"",note:""},prefill||{});
@@ -648,7 +654,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219112140";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219112524";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
