@@ -235,6 +235,11 @@ section.enter{animation:enterUp .18s ease-out}
 #saveState.ok{background:var(--green);color:#fff}
 #saveState.ok::before{content:"✓ "}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:4px 10px;border-radius:999px;border:1px dashed var(--line);color:var(--muted);background:transparent;white-space:nowrap}
+.tchip.done{border:1px solid var(--green);background:var(--green-bg);color:var(--green);font-weight:600}
+.tchip.done b{font-weight:800}
+.tchip.done i{font-style:normal;font-weight:400;font-size:11.5px;opacity:.8}
 .v-table{display:none}
 .notice-link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
 .notice-link>span.muted{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
@@ -433,7 +438,7 @@ root.append(el("div",{class:"banner"},el("div",null,el("b",{text:it.motto||"표�
 {const L=lines(it.meeting).map(x=>x.trim()).filter(Boolean);if(L.length)root.append(el("button",{class:"notice-link",type:"button",onclick:()=>{S.tab="notice";render();window.scrollTo&&window.scrollTo(0,0)}},el("b",{text:"교사 회의 공지"}),el("span",{class:"muted",text:L[0].replace(/^[-·•]\s*/,"")}),el("span",{class:"go",text:"보기 ›"})))}
 const act=active();const ds=attDates();const last=ds[ds.length-1];const p=last?present(last):new Set();const pc=act.filter(s=>p.has(s.id)).length;
 {const cd=lastSunday(new Date());const pp=present(cd);const G={};act.forEach(s=>{if(s.teacher)(G[s.teacher]=G[s.teacher]||[]).push(s)});
- const cfm=confOf(cd);const notYet=Object.keys(G).filter(t=>!cfm[t]).sort((a,b)=>a.localeCompare(b,"ko"));const n=act.filter(s=>pp.has(s.id)).length;
+ const cfm=confOf(cd);const allT=Object.keys(G).sort(sortT);const notYet=allT.filter(t=>!cfm[t]);const doneN=allT.length-notYet.length;const n=act.filter(s=>pp.has(s.id)).length;
  const vis=Object.values(S.visitors).filter(v=>!v.registered).length;
  root.append(el("div",{class:"cards hc"},
   el("div",{class:"card"},el("div",{class:"k",text:"재적"}),el("div",{class:"v",text:act.length+"명"}),
@@ -442,7 +447,7 @@ const act=active();const ds=attDates();const last=ds[ds.length-1];const p=last?p
   el("div",{class:"card card-att",style:"cursor:pointer",onclick:()=>{S.attDate=cd;S.tab="att";render()}},
    el("div",{class:"k"},md(cd)+" 주일 출석",el("span",{class:"go",text:"출석 체크 ›"})),
    pp.size?el("div",{class:"v",text:n+"명"}):el("div",{class:"v none",text:"아직 기록 없음"}),
-   notYet.length?el("div",{class:"att-left"},el("span",{class:"s",text:"출석 완료 전 · "+notYet.length+"반"}),el("div",{class:"mini"},notYet.map(t=>el("span",{class:"tag",text:t})))):el("span",{class:"tag green",style:"margin-top:6px",text:"모든 반 출석 완료"}))));}
+   el("div",{class:"att-left"},el("span",{class:"s",text:notYet.length?"출석 완료 "+doneN+" / "+allT.length+"반":"모든 반 출석 완료"}),el("div",{class:"tchips"},allT.map(t=>cfm[t]?el("span",{class:"tchip done",title:"출석 완료"},el("b",{text:"✓"}),t,cfm[t].at?el("i",{text:(d=>isNaN(d)?"":pad(d.getHours())+":"+pad(d.getMinutes()))(new Date(cfm[t].at))}):null):el("span",{class:"tchip",title:"아직 출석 완료 전"},t)))))));}
 // upcoming
 const yr=Number(TODAY.slice(0,4));const horizon=addDays(TODAY,45);
 const up=eventsList().filter(e=>(e.end||e.start)>=TODAY&&e.start<=horizon).concat(birthdaysIn(yr),birthdaysIn(yr+1)).filter(e=>e.start>=TODAY&&e.start<=addDays(TODAY,14)||(!e.virtual&&(e.end||e.start)>=TODAY&&e.start<=horizon)).sort((a,b)=>a.start.localeCompare(b.start));
@@ -799,7 +804,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219152134";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219152413";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
