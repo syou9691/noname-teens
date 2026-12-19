@@ -534,6 +534,11 @@ section.enter{animation:enterUp .22s cubic-bezier(.2,.8,.2,1)}
 @media (max-width:640px){.hscroll{margin:0 -12px;padding:2px 12px}}
 @media (min-width:900px){.home2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}}
 
+/* 홈 선생님 칸: 휴대폰 4칸 작게 */
+@media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+ .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
+ .tbtn b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .tbtn small{flex:none;font-size:12px}.tbtn small .tm{display:none}}
 </style>
 <main class="wrap">
 <div id="boot" class="notice">불러오는 중이에요.</div>
@@ -561,6 +566,7 @@ const S={notices:{},cnotes:{},cnDraft:{},cnOpen:{},noticeOpen:{},srvVer:0,attcon
  filter:{q:"",grade:"",teacher:"",status:"재적"},calKinds:new Set(KINDS.concat(["생일"])),sunYear:Number(TODAY.slice(0,4))+(Number(TODAY.slice(5,7))===12?1:0)};
 const COLS=["students","visitors","attendance","events","sundays","info","attconfirm","notices","classnotes"];
 const $=id=>document.getElementById(id);
+(function(){const P=Element.prototype;["append","prepend","replaceChildren"].forEach(m=>{const f=P[m];if(!f)return;P[m]=function(...k){return f.apply(this,k.filter(x=>x!=null&&x!==false))}})})();
 function el(tag,attrs,...kids){const e=document.createElement(tag);if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e.setAttribute(k,v===true?"":v);}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
 function pad(n){return String(n).padStart(2,"0")}
 function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
@@ -678,7 +684,7 @@ const wrap=el("div",{class:"home2"});root.append(wrap);
  wrap.append(sec("이번 주일 출석",KD(cd)+" 주일 · "+(allT.length&&!notYet.length?"모든 반 출석 완료":"출석 완료 "+done.length+" / "+allT.length+"반"),goAtt,
   el("div",{class:"hcard",style:"cursor:pointer",onclick:goAtt},el("div",{class:"hbig"},el("div",null,el("b",{text:pp.size?String(n):"–"}),el("span",{class:"u",text:pp.size?"명 출석":"아직 기록 없음"})),el("span",{class:"r",text:done.length+" / "+allT.length+"반 완료"})),
    el("div",{class:"hbar"},el("i",{style:"width:"+(allT.length?Math.round(done.length/allT.length*100):0)+"%"}))),
-  el("div",{class:"tgrid"},allT.map(t=>el("button",{type:"button",class:"tbtn"+(cfm[t]?" done":""),onclick:()=>{S.attDate=cd;S.attFocus=t;goTab("att")}},el("b",{text:t}),el("small",{text:cfm[t]?"✓ "+tm(cfm[t].at):"아직"}))))))}
+  el("div",{class:"tgrid"},allT.map(t=>el("button",{type:"button",class:"tbtn"+(cfm[t]?" done":""),title:t+(cfm[t]?" · 출석 완료 "+tm(cfm[t].at):" · 아직"),onclick:()=>{S.attDate=cd;S.attFocus=t;goTab("att")}},el("b",{text:t}),cfm[t]?el("small",null,el("span",{class:"ck",text:"✓"}),el("span",{class:"tm",text:" "+tm(cfm[t].at)})):el("small",null,el("span",{class:"tm",text:"아직"})))))))}
 const ns=nextSunday();const n2=addDays(ns,7);
 // ② 이번 주 예배
 {const sd=S.sundays[ns]||{};const u=duty(ns);const who=u.teacher?(u.teacher==="교사"||u.teacher==="없음"?u.teacher:u.teacher+" 반"):"–";
@@ -1109,7 +1115,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219165730";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219170637";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
