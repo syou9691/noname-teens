@@ -246,6 +246,38 @@ section.enter{animation:enterUp .18s ease-out}
 .home-sun{margin-bottom:12px}
 .box.need{border-color:var(--amber);background:var(--amber-bg)}
 .need-msg{font-size:14px;font-weight:600;color:var(--amber);margin:2px 0 8px}
+/* ---- 휴대폰 아래 탭 (떠 있는 반투명 둥근 바) ---- */
+:root{--glass:rgba(255,255,255,.72);--glass-line:rgba(17,17,20,.08);--cap-bg:rgba(43,76,134,.14);--cap-fg:#2B4C86}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--glass:rgba(32,32,36,.66);--glass-line:rgba(255,255,255,.1);--cap-bg:rgba(111,155,255,.2);--cap-fg:#a9c1ff}}
+:root[data-theme="dark"]{--glass:rgba(32,32,36,.66);--glass-line:rgba(255,255,255,.1);--cap-bg:rgba(111,155,255,.2);--cap-fg:#a9c1ff}
+#bnav,#moreSheet{display:none}
+@media (max-width:759px){
+ #tabs{display:none !important}
+ #bnav{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:12;gap:2px;padding:6px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);border:1px solid var(--glass-line);box-shadow:0 8px 28px rgba(17,17,20,.16);touch-action:manipulation}
+ #bnav button{flex:1;min-width:0;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;border-radius:999px;background:transparent;color:var(--text);font:inherit;font-size:11px;font-weight:500;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .2s ease-out,color .2s ease-out,transform .1s ease-out}
+ #bnav button span{opacity:.85}
+ #bnav button.on{background:var(--cap-bg);color:var(--cap-fg);font-weight:700}
+ #bnav button.on span{opacity:1}
+ #bnav button:active{transform:scale(.94)}
+ main.wrap{padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+ #saveState{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+ #uiUpdate{bottom:calc(92px + env(safe-area-inset-bottom,0px)) !important}
+ #moreSheet{display:block;position:fixed;inset:0;z-index:30}
+ #moreSheet.hidden{display:none}
+ #moreSheet .ms-bg{position:absolute;inset:0;background:rgba(17,17,20,.32);animation:msFade .18s ease-out}
+ #moreSheet .ms-in{position:absolute;left:0;right:0;bottom:0;background:var(--bg);border-radius:18px 18px 0 0;padding:10px 18px calc(24px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(17,17,20,.18);animation:msUp .2s cubic-bezier(.2,.8,.2,1)}
+ #moreSheet .ms-grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 12px}
+ #moreSheet b{display:block;font-size:17px;margin-bottom:6px}
+ #moreSheet button{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--text);font:inherit;font-size:16px;text-align:left;cursor:pointer;transition:transform .1s ease-out,opacity .1s}
+ #moreSheet button:last-child{border-bottom:0}
+ #moreSheet button:active{transform:scale(.98);opacity:.8}
+ #moreSheet button.on .ms-l{color:var(--cap-fg);font-weight:700}
+ #moreSheet .ms-ic{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:var(--cap-bg);color:var(--cap-fg)}
+ #moreSheet .ms-l{flex:1}
+ #moreSheet .ms-go{color:var(--muted);font-size:20px}
+}
+@keyframes msUp{from{transform:translateY(100%)}to{transform:none}}
+@keyframes msFade{from{opacity:0}to{opacity:1}}
 .v-table{display:none}
 .notice-link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
 .notice-link>span.muted{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
@@ -343,6 +375,8 @@ main{overflow-wrap:anywhere}
 <section id="tab-info" class="hidden"></section>
 <div id="saveState" class="status" aria-live="polite"></div>
 </main>
+<nav id="bnav" aria-label="아래 탭"><button type="button" data-b="home" class="on"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg><span>홈</span></button><button type="button" data-b="notice"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 10v4h3l6 4V6L7 10H4z"/><path d="M17 9a4 4 0 0 1 0 6"/></svg><span>공지</span></button><button type="button" data-b="sun"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z"/><path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>예배</span></button><button type="button" data-b="att"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg><span>출석</span></button><button type="button" data-b="more"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18" cy="12" r="1.3"/></svg><span>더보기</span></button></nav>
+<div id="moreSheet" class="hidden" aria-hidden="true"><div class="ms-bg" data-close="1"></div><div class="ms-in" role="dialog" aria-label="더보기"><div class="ms-grab" aria-hidden="true"></div><b>더보기</b><button type="button" data-t="visit"><span class="ms-ic"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg></span><span class="ms-l">방문자</span><span class="ms-go" aria-hidden="true">›</span></button><button type="button" data-t="cal"><span class="ms-ic"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span><span class="ms-l">달력</span><span class="ms-go" aria-hidden="true">›</span></button><button type="button" data-t="db"><span class="ms-ic"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></svg></span><span class="ms-l">재적 DB</span><span class="ms-go" aria-hidden="true">›</span></button><button type="button" data-t="info"><span class="ms-ic"><svg fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="23" height="23" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8h.01"/></svg></span><span class="ms-l">부서 정보</span><span class="ms-go" aria-hidden="true">›</span></button></div></div>
 
 <script>
 (function(){
@@ -392,7 +426,13 @@ function setState(t){const e=$("saveState");if(!e)return;e.textContent=t;e.class
 function write(path,fn){chains[path]=(chains[path]||Promise.resolve()).then(()=>fn(S.db.doc(path))).then(()=>{setState("저장됨");return true}).catch(e=>{setState("저장하지 못했어요. 다시 시도해 주세요.");console.error(e);return false});setState("저장 중…");return chains[path]}
 function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));write("info/main",ref=>ref.set(d))}
 
-document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>{if(S.tab==="db"&&b.dataset.tab!=="db")dbLeaveOk();const changed=S.tab!==b.dataset.tab;S.tab=b.dataset.tab;render();if(changed&&b.dataset.tab!=="cal")window.scrollTo(0,0)}));
+function goTab(t){if(S.tab==="db"&&t!=="db")dbLeaveOk();const changed=S.tab!==t;S.tab=t;render();if(changed&&t!=="cal")try{window.scrollTo(0,0)}catch(e){}}
+document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>goTab(b.dataset.tab)));
+const MORE_TABS=["visit","cal","db","info"];
+function openMore(){const m=$("moreSheet");m.querySelectorAll("button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));m.classList.remove("hidden");m.setAttribute("aria-hidden","false")}
+function closeMore(){const m=$("moreSheet");m.classList.add("hidden");m.setAttribute("aria-hidden","true")}
+document.querySelectorAll("#bnav button").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.b;if(k==="more"){openMore();return}closeMore();goTab(k)}));
+$("moreSheet").addEventListener("click",e=>{const t=e.target.closest("button[data-t]");if(t){closeMore();goTab(t.dataset.t);return}if(e.target.dataset&&e.target.dataset.close)closeMore()});
 window.addEventListener("beforeunload",e=>{if(typeof dbPendCount==="function"&&dbPendCount()){e.preventDefault();e.returnValue=""}});
 window.goHome=function(){if(document.querySelector(".sheet"))return;if(S.tab==="db")dbLeaveOk();S.tab="home";render();try{window.scrollTo(0,0)}catch(e){}};
 (function(){const box=document.querySelector(".brand-home");if(box)box.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();window.goHome()}})})();
@@ -408,7 +448,7 @@ document.getElementById("tabs").addEventListener("scroll",tabFade,{passive:true}
  n.addEventListener("touchmove",e=>{if(e.touches.length!==1)return;const x=e.touches[0].clientX,dx=x-lx;lx=x;const max=n.scrollWidth-n.clientWidth;
   if(max<=1||(dx>0&&n.scrollLeft<=0)||(dx<0&&n.scrollLeft>=max-1)){e.preventDefault();if(n.scrollLeft<0)n.scrollLeft=0;if(n.scrollLeft>max)n.scrollLeft=max}},{passive:false})})();window.addEventListener("resize",tabFade);
 window.addEventListener("resize",setHdr);
-function paintTabs(){setHdr();setTimeout(tabFade,0);document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===S.tab);if(b.dataset.tab===S.tab&&b.scrollIntoView&&b.parentNode.scrollWidth>b.parentNode.clientWidth){const n=b.parentNode;n.scrollLeft=Math.max(0,b.offsetLeft-n.clientWidth/2+b.offsetWidth/2)}});TABS.forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==S.tab));const prev=paintTabs.prev;paintTabs.prev=S.tab;if(prev&&prev!==S.tab){const sec=$("tab-"+S.tab);sec.classList.remove("enter");void sec.offsetWidth;sec.classList.add("enter");setTimeout(()=>sec.classList.remove("enter"),260)}moveInd(!!prev&&prev!==S.tab)}
+function paintTabs(){setHdr();document.querySelectorAll("#bnav button").forEach(b=>b.classList.toggle("on",b.dataset.b===S.tab||(b.dataset.b==="more"&&MORE_TABS.includes(S.tab))));setTimeout(tabFade,0);document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===S.tab);if(b.dataset.tab===S.tab&&b.scrollIntoView&&b.parentNode.scrollWidth>b.parentNode.clientWidth){const n=b.parentNode;n.scrollLeft=Math.max(0,b.offsetLeft-n.clientWidth/2+b.offsetWidth/2)}});TABS.forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==S.tab));const prev=paintTabs.prev;paintTabs.prev=S.tab;if(prev&&prev!==S.tab){const sec=$("tab-"+S.tab);sec.classList.remove("enter");void sec.offsetWidth;sec.classList.add("enter");setTimeout(()=>sec.classList.remove("enter"),260)}moveInd(!!prev&&prev!==S.tab)}
 function moveInd(anim){const n=document.getElementById("tabs");if(!n)return;let ind=document.getElementById("tabInd");if(!ind){ind=document.createElement("span");ind.id="tabInd";n.append(ind)}const b=n.querySelector(".tabbtn.on");if(!b){ind.style.width="0";return}ind.classList.toggle("move",anim);ind.style.width=b.offsetWidth+"px";ind.style.transform="translateX("+b.offsetLeft+"px)"}
 document.addEventListener("touchstart",()=>{},{passive:true});
 window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveInd(false));
@@ -809,7 +849,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219153008";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219153933";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
