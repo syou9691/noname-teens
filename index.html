@@ -215,6 +215,26 @@ img,svg{max-width:100%}
 .cd .more{font-size:11px;color:var(--muted);padding-left:4px}
 @media (min-width:1100px){.cd{min-height:120px}}
 .sun-table{display:none}
+/* ---- 움직임 (아이폰 기본 앱 느낌, 0.2초 안쪽) ---- */
+.btn,.chip,.tabbtn,.wk,.notice-link,.evt,.card-att{transition:transform .1s ease-out,opacity .1s ease-out,background-color .15s,border-color .15s,color .15s}
+.btn:not(:disabled):active,.chip:not(:disabled):active,.tabbtn:active,.wk:not(:disabled):active,.notice-link:active{transform:scale(.96);opacity:.82}
+.brand-home{transition:transform .1s ease-out,opacity .1s}.brand-home:active{transform:scale(.97);opacity:.8}
+.evt:active,.card-att:active{transform:scale(.985);opacity:.85}
+#tabs{position:relative}
+.tabbtn.on{border-bottom-color:transparent}
+#tabInd{position:absolute;bottom:0;left:0;height:2px;width:0;background:var(--accent);border-radius:2px;pointer-events:none}
+#tabInd.move{transition:transform .2s cubic-bezier(.2,.8,.2,1),width .2s cubic-bezier(.2,.8,.2,1)}
+@keyframes enterUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+section.enter{animation:enterUp .18s ease-out}
+#tab-att .chips .chip.on::before{content:"✓";display:inline-block;margin-right:4px;font-weight:700}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.09)}100%{transform:scale(1)}}
+.chip.pop{animation:pop .18s ease-out}
+.chip.pop.on::before{animation:pop .18s ease-out}
+#saveState{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);z-index:15;max-width:min(92vw,420px);padding:7px 14px;border-radius:999px;background:var(--text);color:var(--bg);font-size:13px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .18s ease-out,transform .18s ease-out;min-height:0}
+#saveState.show{opacity:.92;transform:translate(-50%,0)}
+#saveState.ok{background:var(--green);color:#fff}
+#saveState.ok::before{content:"✓ "}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .v-table{display:none}
 .notice-link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font:inherit;cursor:pointer}
 .notice-link>span.muted{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
@@ -357,7 +377,7 @@ function duty(d){const s=S.sundays[d]||{};const c=classOf(d);return{teacher:c.te
 function dutyCell(d,key){const u=duty(d);if(u[key])return el("span",{text:u[key]});if(u.teacher)return el("span",{class:"rot",title:u.teacher+" 선생님 반에서 정해요",text:"미정"});return el("span",{text:"–"})}
 function classCell(d){const u=duty(d);return u.teacher?el("span",{class:"tag"+(u.fixed?"":" k-교사"),text:u.teacher==="교사"||u.teacher==="없음"?u.teacher:u.teacher+" 반"}):el("span",{class:"muted",text:"–"})}
 const chains={};
-function setState(t){$("saveState").textContent=t}
+function setState(t){const e=$("saveState");if(!e)return;e.textContent=t;e.classList.toggle("ok",t==="저장됨");e.classList.toggle("show",!!t);clearTimeout(setState.h);if(t==="저장됨")setState.h=setTimeout(()=>e.classList.remove("show"),1400)}
 function write(path,fn){chains[path]=(chains[path]||Promise.resolve()).then(()=>fn(S.db.doc(path))).then(()=>{setState("저장됨");return true}).catch(e=>{setState("저장하지 못했어요. 다시 시도해 주세요.");console.error(e);return false});setState("저장 중…");return chains[path]}
 function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));write("info/main",ref=>ref.set(d))}
 
@@ -377,7 +397,10 @@ document.getElementById("tabs").addEventListener("scroll",tabFade,{passive:true}
  n.addEventListener("touchmove",e=>{if(e.touches.length!==1)return;const x=e.touches[0].clientX,dx=x-lx;lx=x;const max=n.scrollWidth-n.clientWidth;
   if(max<=1||(dx>0&&n.scrollLeft<=0)||(dx<0&&n.scrollLeft>=max-1)){e.preventDefault();if(n.scrollLeft<0)n.scrollLeft=0;if(n.scrollLeft>max)n.scrollLeft=max}},{passive:false})})();window.addEventListener("resize",tabFade);
 window.addEventListener("resize",setHdr);
-function paintTabs(){setHdr();setTimeout(tabFade,0);document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===S.tab);if(b.dataset.tab===S.tab&&b.scrollIntoView&&b.parentNode.scrollWidth>b.parentNode.clientWidth){const n=b.parentNode;n.scrollLeft=Math.max(0,b.offsetLeft-n.clientWidth/2+b.offsetWidth/2)}});TABS.forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==S.tab))}
+function paintTabs(){setHdr();setTimeout(tabFade,0);document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===S.tab);if(b.dataset.tab===S.tab&&b.scrollIntoView&&b.parentNode.scrollWidth>b.parentNode.clientWidth){const n=b.parentNode;n.scrollLeft=Math.max(0,b.offsetLeft-n.clientWidth/2+b.offsetWidth/2)}});TABS.forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==S.tab));const prev=paintTabs.prev;paintTabs.prev=S.tab;if(prev&&prev!==S.tab){const sec=$("tab-"+S.tab);sec.classList.remove("enter");void sec.offsetWidth;sec.classList.add("enter");setTimeout(()=>sec.classList.remove("enter"),260)}moveInd(!!prev&&prev!==S.tab)}
+function moveInd(anim){const n=document.getElementById("tabs");if(!n)return;let ind=document.getElementById("tabInd");if(!ind){ind=document.createElement("span");ind.id="tabInd";n.append(ind)}const b=n.querySelector(".tabbtn.on");if(!b){ind.style.width="0";return}ind.classList.toggle("move",anim);ind.style.width=b.offsetWidth+"px";ind.style.transform="translateX("+b.offsetLeft+"px)"}
+document.addEventListener("touchstart",()=>{},{passive:true});
+window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveInd(false));
 function ready(){return COLS.every(c=>S.loaded[c])}
 function render(){if(!ready())return;if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
 
@@ -597,7 +620,7 @@ function groups(){const pp=present(date);gw.replaceChildren();chipEls=[];grpEls=
   const cf=t!=="미배정"&&confOf(date)[t];const num=el("span");grpEls.push([g,num]);
   gw.append(el("div",{class:"group"},el("div",{class:"group-h"},el("b",null,t==="미배정"?"미배정":t+" 반",cf?el("span",{class:"tag green",style:"margin-left:8px",text:"출석 완료 · "+hm(cf.at)}):null),el("span",{class:"muted",style:"font-size:13px"},num,
     cf?el("button",{class:"btn sm",onclick:()=>{setConf(date,t,false);groups()},text:"다시 고치기"}):[el("button",{class:"btn sm",onclick:()=>{const s=present(date);g.forEach(x=>s.add(x.id));saveAtt(date,s);paint()},text:"전원 출석"})," ",t!=="미배정"?el("button",{class:"btn sm primary",onclick:()=>{flushAtt();setConf(date,t,true);groups()},text:"출석 완료"}):null])),
-   el("div",{class:"chips"},g.map(s=>{const b=el("button",{class:"chip"+(pp.has(s.id)?" on":""),type:"button",disabled:!!cf,style:cf?"cursor:default;opacity:.85":null,"aria-pressed":pp.has(s.id)?"true":"false",onclick:()=>{if(cf)return;const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);paint()},text:s.name});chipEls.push([s.id,b]);return b}))))});
+   el("div",{class:"chips"},g.map(s=>{const b=el("button",{class:"chip"+(pp.has(s.id)?" on":""),type:"button",disabled:!!cf,style:cf?"cursor:default;opacity:.85":null,"aria-pressed":pp.has(s.id)?"true":"false",onclick:()=>{if(cf)return;const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);paint();b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")},onanimationend:()=>b.classList.remove("pop"),text:s.name});chipEls.push([s.id,b]);return b}))))});
  paint()}
 groups();
 const cm=el("span",{class:"status"});
@@ -776,7 +799,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219150919";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219152134";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
