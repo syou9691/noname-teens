@@ -176,6 +176,37 @@ img,svg{max-width:100%}
 .sc-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
 .sc-f input{font-size:16px;padding:8px 10px}
 @media (max-width:640px){.suncards{grid-template-columns:minmax(0,1fr)}}
+.vcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.vc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}
+.vc.reg{opacity:.6}
+.wks{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.wk{font:inherit;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 4px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);cursor:pointer}
+.wk small{font-size:11px}.wk span{font-size:14px;font-weight:600}
+.wk.on{background:var(--green-bg);border-color:transparent;color:var(--green)}
+.wk:disabled{cursor:default}
+.vadd{margin-bottom:12px}.vadd summary{cursor:pointer;font-weight:600}
+.vadd-f{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.vadd-f label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted);min-width:0}
+.vadd-f input,.vadd-f select{font-size:16px;width:100%;min-width:0}
+@media (max-width:640px){.vcards{grid-template-columns:minmax(0,1fr)}}
+.cal-grid{display:none}
+@media (min-width:760px){.cal-grid{display:block}.cal-list,.cal-list-only{display:none !important}}
+.cg-nav{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.cg-nav b{font-size:18px;min-width:118px;text-align:center}
+.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cg>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
+.cg .wd{padding:6px;font-size:12px;color:var(--muted);text-align:center;background:var(--panel)}
+.cg .wd.sun{color:var(--red)}
+.cd{min-height:104px;padding:5px;cursor:pointer;display:flex;flex-direction:column;gap:3px;background:var(--bg)}
+.cd:hover{background:var(--panel)}
+.cd.out{opacity:.38}
+.cd .n{font-size:12px;font-weight:600;width:22px;height:22px;display:flex;align-items:center;justify-content:center}
+.cd.sun .n{color:var(--red)}
+.cd.today .n{background:var(--accent);color:#fff;border-radius:999px}
+.ce{font-size:11.5px;line-height:1.5;padding:0 6px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ce:hover{filter:brightness(.95)}
+.cd .more{font-size:11px;color:var(--muted);padding-left:4px}
+@media (min-width:1100px){.cd{min-height:120px}}
 </style>
 <main class="wrap">
 <div id="boot" class="notice">불러오는 중이에요.</div>
@@ -324,16 +355,31 @@ function sortT(a,b){return a==="미배정"?1:b==="미배정"?-1:a.localeCompare(
 function renderCal(){
 const root=$("tab-cal");root.replaceChildren();
 const years=new Set([S.calYear,Number(TODAY.slice(0,4))]);eventsList().forEach(e=>years.add(Number(e.start.slice(0,4))));
-const ys=el("select",{onchange:e=>{S.calYear=Number(e.target.value);renderCal()}},[...years].sort().map(y=>el("option",{value:y,text:y+"년"})));ys.value=String(S.calYear);
+const ys=el("select",{class:"cal-list-only",onchange:e=>{S.calYear=Number(e.target.value);renderCal()}},[...years].sort().map(y=>el("option",{value:y,text:y+"년"})));ys.value=String(S.calYear);
 root.append(el("div",{class:"row"},ys,el("div",{class:"chips"},KINDS.concat(["생일"]).map(k=>el("button",{class:"chip"+(S.calKinds.has(k)?" on":""),onclick:()=>{S.calKinds.has(k)?S.calKinds.delete(k):S.calKinds.add(k);renderCal()},text:k}))),el("button",{class:"btn primary",style:"margin-left:auto",onclick:()=>openEvent(null),text:"일정 추가"})));
 const y=String(S.calYear);
 const items=eventsList().filter(e=>e.start.slice(0,4)===y).concat(birthdaysIn(S.calYear)).filter(e=>S.calKinds.has(e.kind||"기타")).sort((a,b)=>a.start.localeCompare(b.start)||(a.virtual?1:0)-(b.virtual?1:0));
-if(!items.length){root.append(el("div",{class:"notice",text:"이 해에는 일정이 없어요."}));return}
+root.append(calGrid());
+const lw=el("div",{class:"cal-list"});root.append(lw);
+if(!items.length){lw.append(el("div",{class:"notice",text:"이 해에는 일정이 없어요."}));return}
 for(let m=1;m<=12;m++){const mm=y+"-"+pad(m);const its=items.filter(e=>e.start.slice(0,7)===mm);if(!its.length)continue;
- root.append(el("div",{class:"month"},el("div",{class:"m",text:m+"월"}),el("div",null,its.map(e=>el("div",{class:"evt"+((e.end||e.start)<TODAY?" past":""),onclick:()=>e.virtual?openStudent(e.sid):openEvent(e.id)},el("span",{class:"d",text:e.end?md(e.start)+"~"+md(e.end):mdw(e.start)}),el("span",{text:e.title}),el("span",{class:"tag k-"+(e.kind||"기타"),text:e.kind||"기타"}),e.memo?el("span",{class:"memo",text:e.memo}):null)))))}
+ lw.append(el("div",{class:"month"},el("div",{class:"m",text:m+"월"}),el("div",null,its.map(e=>el("div",{class:"evt"+((e.end||e.start)<TODAY?" past":""),onclick:()=>e.virtual?openStudent(e.sid):openEvent(e.id)},el("span",{class:"d",text:e.end?md(e.start)+"~"+md(e.end):mdw(e.start)}),el("span",{text:e.title}),el("span",{class:"tag k-"+(e.kind||"기타"),text:e.kind||"기타"}),e.memo?el("span",{class:"memo",text:e.memo}):null)))))}
 root.append(el("p",{class:"muted",style:"font-size:13px",text:"생일은 명단에 적힌 생일로 자동 표시돼요."}));
 }
-function openEvent(id){const e=id?S.events[id]:{title:"",kind:"행사",start:TODAY,end:"",memo:""};
+function calGrid(){const mm=S.calMonth||TODAY.slice(0,7);const Y=Number(mm.slice(0,4)),M=Number(mm.slice(5,7));
+ const first=new Date(Y,M-1,1);const days=new Date(Y,M,0).getDate();const weeks=Math.ceil((first.getDay()+days)/7);
+ const evs=eventsList().concat(birthdaysIn(Y-1),birthdaysIn(Y),birthdaysIn(Y+1)).filter(e=>S.calKinds.has(e.kind||"기타"));
+ const go=n=>{const d=new Date(Y,M-1+n,1);S.calMonth=d.getFullYear()+"-"+pad(d.getMonth()+1);S.calYear=d.getFullYear();renderCal()};
+ const g=el("div",{class:"cg"},["일","월","화","수","목","금","토"].map((w,i)=>el("div",{class:"wd"+(i===0?" sun":""),text:w})));
+ for(let i=0;i<weeks*7;i++){const dt=new Date(Y,M-1,1-first.getDay()+i);const d=ymd(dt);
+  const L=evs.filter(e=>e.start<=d&&(e.end||e.start)>=d).sort((a,b)=>(a.virtual?1:0)-(b.virtual?1:0)||a.start.localeCompare(b.start));
+  g.append(el("div",{class:"cd"+(d.slice(0,7)!==mm?" out":"")+(d===TODAY?" today":"")+(dt.getDay()===0?" sun":""),onclick:()=>openEvent(null,d)},
+   el("div",{class:"n",text:String(dt.getDate())}),
+   L.slice(0,4).map(e=>el("div",{class:"ce k-"+(e.kind||"기타"),title:e.title+(e.memo?" · "+e.memo:""),onclick:ev=>{ev.stopPropagation();e.virtual?openStudent(e.sid):openEvent(e.id)},text:e.title})),
+   L.length>4?el("div",{class:"more",text:"+"+(L.length-4)+"개 더"}):null))}
+ return el("div",{class:"cal-grid"},el("div",{class:"cg-nav"},el("button",{class:"btn sm",onclick:()=>go(-1),text:"‹"}),el("b",{text:Y+"년 "+M+"월"}),el("button",{class:"btn sm",onclick:()=>go(1),text:"›"}),
+  el("button",{class:"btn sm ghost",onclick:()=>{S.calMonth=TODAY.slice(0,7);S.calYear=Number(TODAY.slice(0,4));renderCal()},text:"오늘"}),el("span",{class:"muted",style:"font-size:12px;margin-left:auto",text:"빈 칸을 누르면 그날 일정을 추가해요"})),g)}
+function openEvent(id,date){const e=id?S.events[id]:{title:"",kind:"행사",start:date||TODAY,end:"",memo:""};
  const t=el("input",{value:e.title,style:"width:100%"});const k=el("select",null,KINDS.map(x=>el("option",{value:x,text:x})));k.value=e.kind||"기타";
  const s=el("input",{type:"date",value:e.start});const en=el("input",{type:"date",value:e.end||""});const m=el("input",{value:e.memo||"",style:"width:100%"});const err=el("div",{class:"status",style:"color:var(--red)"});
  sheet(id?"일정 고치기":"일정 추가",el("div",null,el("div",{class:"form"},el("label",{text:"일정"}),t,el("label",{text:"구분"}),k,el("label",{text:"날짜"}),s,el("label",{text:"끝나는 날"}),en,el("label",{text:"메모"}),m),err),
@@ -510,15 +556,25 @@ sheet(id?"학생 정보":"학생 추가",el("div",null,el("div",{class:"form"},e
 /* ---------- VISITORS ---------- */
 function renderVisit(){
 const root=$("tab-visit");root.replaceChildren();
-root.append(el("p",{class:"muted",style:"font-size:14px;margin-top:0",text:"처음 온 친구는 여기에 적고, 이름을 누르면 정보를 고칠 수 있어요. 3주 교육을 마치면 '등록'을 눌러 명단에 올려요. 주차 칸을 누르면 출석 탭에서 고른 주일 날짜가 찍혀요."}));
-const n=el("input",{placeholder:"이름",style:"width:110px"});const g=el("select",null,el("option",{value:"",text:"학년"}),GRADES.slice(0,6).map(x=>el("option",{value:x,text:x})));const fv=el("input",{type:"date",value:S.attDate});const ld=el("input",{placeholder:"인도자",style:"width:110px"});
-root.append(el("div",{class:"row"},n,g,fv,ld,el("button",{class:"btn primary",onclick:()=>{const nm=n.value.trim();if(!nm)return;const v={name:nm,grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),w1:"",w2:"",w3:"",registered:"",createdAt:new Date().toISOString()};const vid=rid("v_");S.visitors[vid]=v;write("visitors/"+vid,r=>r.set(v));renderVisit()},text:"방문자 추가"})));
+root.append(el("p",{class:"muted",style:"font-size:14px;margin-top:0",text:"처음 온 친구를 적어 두고, 오는 주마다 주차 칸을 눌러 표시해요. 3주 교육을 마치면 '등록'을 눌러 재적 명단에 올려요."}));
+const n=el("input",{placeholder:"이름"});const g=el("select",null,el("option",{value:"",text:"학년"}),GRADES.slice(0,6).map(x=>el("option",{value:x,text:x})));const fv=el("input",{type:"date",value:S.attDate});const ld=el("input",{placeholder:"인도자 (데려온 친구)"});
+const add=()=>{const nm=n.value.trim();if(!nm){n.focus();return}const v={name:nm,grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),w1:"",w2:"",w3:"",registered:"",createdAt:new Date().toISOString()};const vid=rid("v_");S.visitors[vid]=v;write("visitors/"+vid,r=>r.set(v));renderVisit()};
+root.append(el("details",{class:"box vadd",open:!Object.keys(S.visitors).length},el("summary",{text:"+ 방문자 추가"}),
+ el("div",{class:"vadd-f"},el("label",null,el("span",{text:"이름"}),n),el("label",null,el("span",{text:"학년"}),g),el("label",null,el("span",{text:"처음 온 날"}),fv),el("label",null,el("span",{text:"인도자"}),ld)),
+ el("button",{class:"btn primary",style:"margin-top:10px;width:100%",onclick:add,text:"추가"})));
 const V=Object.entries(S.visitors).map(([id,v])=>Object.assign({id},v)).sort((a,b)=>(a.registered?1:0)-(b.registered?1:0)||(b.firstVisit||"").localeCompare(a.firstVisit||""));
 if(!V.length){root.append(el("div",{class:"notice",text:"기록된 방문자가 없어요."}));return}
-const wk=(v,k)=>el("button",{class:"btn sm",onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()},text:v[k]?"✓ "+md(v[k]):"–"});
-root.append(el("div",{class:"scroll"},el("table",{class:"tbl"},el("tr",null,["이름","학년","첫 방문","인도자","1주차","2주차","3주차",""].map(h=>el("th",{text:h}))),
- V.map(v=>el("tr",{style:v.registered?"opacity:.55":""},el("td",null,el("button",{class:"btn sm ghost",style:"font-weight:600;color:var(--text);padding:0",title:"눌러서 고치기",onclick:()=>openVisitor(v.id),text:v.name})),el("td",null,(()=>{const g=el("select",{style:"padding:3px 6px",onchange:e=>{const nv=Object.assign({},S.visitors[v.id],{grade:e.target.value});S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv))}},el("option",{value:"",text:"학년"}),GRADES.map(x=>el("option",{value:x,text:x})));g.value=v.grade||"";return g})()),el("td",{text:md(v.firstVisit)||"–"}),el("td",{text:v.leader||"–"}),el("td",null,wk(v,"w1")),el("td",null,wk(v,"w2")),el("td",null,wk(v,"w3")),
-  el("td",null,v.registered?el("span",{class:"tag green",text:"등록됨"}):el("span",{class:"row",style:"margin:0;flex-wrap:nowrap"},el("button",{class:"btn sm primary",onclick:()=>openStudent(null,{name:v.name,grade:v.grade||"미정",note:"새가족 · 인도자 "+(v.leader||"")+" · 첫 방문 "+(v.firstVisit||""),_visitor:v.id}),text:"등록"}),el("button",{class:"btn sm danger",onclick:()=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[v.id];write("visitors/"+v.id,r=>r.delete());renderVisit()},text:"삭제"}))))))));
+const wk=(v,k,i)=>el("button",{class:"wk"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()}},el("small",{text:i+"주차"}),el("span",{text:v[k]?"✓ "+md(v[k]):"–"}));
+root.append(el("div",{class:"vcards"},V.map(v=>{const done=["w1","w2","w3"].filter(k=>v[k]).length;
+ return el("div",{class:"vc"+(v.registered?" reg":"")},
+  el("div",{class:"sc-h"},el("button",{class:"btn sm ghost",style:"font-weight:700;font-size:16px;color:var(--text);padding:0",onclick:()=>openVisitor(v.id),text:v.name}),
+   el("span",{class:"tag",text:v.grade||"학년 모름"}),v.registered?el("span",{class:"tag green",text:"등록됨"}):el("span",{class:"muted",style:"font-size:12px",text:"교육 "+done+"/3"}),
+   el("button",{class:"btn sm ghost",style:"margin-left:auto",onclick:()=>openVisitor(v.id),text:"고치기"})),
+  el("div",{class:"sc-s muted"},"처음 온 날 "+(v.firstVisit?md(v.firstVisit):"–")+" · 인도자 "+(v.leader||"–")),
+  el("div",{class:"wks"},wk(v,"w1",1),wk(v,"w2",2),wk(v,"w3",3)),
+  v.registered?null:el("div",{class:"row",style:"margin:10px 0 0"},el("button",{class:"btn primary",style:"flex:1",onclick:()=>openStudent(null,{name:v.name,grade:v.grade||"미정",note:"새가족 · 인도자 "+(v.leader||"")+" · 첫 방문 "+(v.firstVisit||""),_visitor:v.id}),text:"등록"}),
+   el("button",{class:"btn danger",onclick:()=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[v.id];write("visitors/"+v.id,r=>r.delete());renderVisit()},text:"삭제"})))})));
+root.append(el("p",{class:"muted",style:"font-size:13px",text:"주차 칸은 출석 탭에서 고른 주일("+md(S.attDate)+") 날짜로 찍혀요. 한 번 더 누르면 지워져요."}));
 }
 
 function openVisitor(id){const v=S.visitors[id];
@@ -533,7 +589,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219104033";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219104357";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
