@@ -472,6 +472,20 @@ input,select,textarea{border-radius:12px;padding:9px 12px;background:var(--card)
 .qp-lab:first-child{margin-top:0}
 .qp-chips .chip.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
 .qp-sel{margin-top:10px;font-size:14px;font-weight:600;color:var(--accent)}
+/* 출석 이름 칸: 줄을 꽉 채우는 격자 */
+#tab-att .group .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media (min-width:640px){#tab-att .group .chips{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}}
+#tab-att .group .chips .chip{width:100%;min-width:0;justify-content:center;padding-left:20px;padding-right:8px;box-sizing:border-box}
+#tab-att .group .chips .chip::before{left:7px}
+#tab-att .group .chips .chip .cname{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transform:translateX(-6px)}
+#tab-att .group .chips .chip.on .cname{transform:none}
+@media (min-width:640px){#tab-att .group .chips .chip{padding-left:26px;padding-right:12px}#tab-att .group .chips .chip::before{left:10px}#tab-att .group .chips .chip .cname{transform:translateX(-7px)}}
+/* 입력 창: 키보드 위로, 아래 바보다 위에 */
+.sheet{z-index:40;overscroll-behavior:contain}
+.sheet-in{max-height:calc(100% - 16px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scroll-padding:24px}
+@media (max-width:639px){.sheet-in{max-height:calc(100% - 10px);padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}body.kb .sheet-in{padding-bottom:14px}}
+body.sheet-open #bnav,body.kb #bnav,body:has(.sheet) #bnav{opacity:0;pointer-events:none;transform:translateY(16px);visibility:hidden}
+body.sheet-open #saveState{z-index:45}
 /* 홈 2차 수정 */
 .home-cal .month{display:block}
 .home-cal .month .m{white-space:nowrap;margin-bottom:4px}
@@ -620,8 +634,15 @@ window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document
 function ready(){return COLS.every(c=>S.loaded[c])}
 function render(){if(!ready())return;if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
 
-function sheet(title,body,actions){const sh=el("div",{class:"sheet",onclick:e=>{if(e.target===sh)close()}});function close(){sh.remove();render()}
- sh.append(el("div",{class:"sheet-in"},el("h2",{style:"margin-top:0",text:title}),body,el("div",{class:"row",style:"margin-top:16px;justify-content:space-between"},actions(close))));document.body.append(sh);const f=sh.querySelector("input,textarea");if(f)f.focus();return close}
+function sheet(title,body,actions){const sh=el("div",{class:"sheet",onclick:e=>{if(e.target===sh)close()}});function close(){sh.remove();sheetGone();render()}
+ sh.append(el("div",{class:"sheet-in"},el("h2",{style:"margin-top:0",text:title}),body,el("div",{class:"row",style:"margin-top:16px;justify-content:space-between"},actions(close))));document.body.append(sh);document.body.classList.add("sheet-open");fitSheets();const f=sh.querySelector("input,textarea");if(f)f.focus();return close}
+function fitSheets(){const v=window.visualViewport;document.querySelectorAll(".sheet").forEach(sh=>{if(v&&v.height>0){sh.style.top=Math.max(0,v.offsetTop)+"px";sh.style.height=v.height+"px";sh.style.bottom="auto"}})}
+function sheetGone(){if(!document.querySelector(".sheet"))document.body.classList.remove("sheet-open");const a=document.activeElement;if(!isField(a)||!a.isConnected)document.body.classList.remove("kb")}
+new MutationObserver(sheetGone).observe(document.body,{childList:true});
+if(window.visualViewport){visualViewport.addEventListener("resize",fitSheets);visualViewport.addEventListener("scroll",fitSheets)}
+function isField(t){return !!(t&&t.matches&&t.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]),textarea,select,[contenteditable="true"]'))}
+document.addEventListener("focusin",e=>{const t=e.target;if(!isField(t))return;document.body.classList.add("kb");const sh=t.closest(".sheet");const go=()=>{fitSheets();try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}};setTimeout(go,120);setTimeout(go,400)});
+document.addEventListener("focusout",()=>setTimeout(()=>{if(!isField(document.activeElement)){document.body.classList.remove("kb");fitSheets()}},80));
 
 function confOf(date){return ((S.attconf[date]||{}).classes)||{}}
 function setConf(date,teacher,on){const cur=confOf(date);const c=Object.assign({},cur);if(on)c[teacher]={at:new Date().toISOString()};else delete c[teacher];
@@ -1088,7 +1109,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219164753";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219165730";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
