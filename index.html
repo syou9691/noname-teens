@@ -511,15 +511,24 @@ function openVisitor(id){const v=S.visitors[id];
    el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!n.value.trim()){err.textContent="이름을 입력해 주세요.";return}const nv=Object.assign({},S.visitors[id],{name:n.value.trim(),grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),note:nt.value.trim()});S.visitors[id]=nv;write("visitors/"+id,r=>r.set(nv));close()},text:"저장"}))])}
 
 /* ---------- BOOT (구글 시트 저장, GitHub 화면) ---------- */
-const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="불러오는 데 시간이 걸리고 있어요. 잠시 후에도 이대로면 페이지를 새로 열어 주세요."},15000);
+const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트에서 불러오는 데 시간이 걸리고 있어요. 30초가 지나도 이대로면 페이지를 새로 열어 주세요."},12000);
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219095642";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219100909";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
- if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();if(!j.ok)throw new Error(j.error||"ERROR");return j.result}
+ if(!r.ok)throw new Error("HTTP "+r.status);const t=await r.text();let j;try{j=JSON.parse(t)}catch(e){throw new Error("OLDSCRIPT")}
+ if(!j.ok)throw new Error(j.error||"ERROR");return j.result}
+const CACHE_KEY="noname_cache_v1";
+function readCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_KEY)||"null");return c&&c.data?c:null}catch(e){return null}}
+function writeCache(stamp,data){try{localStorage.setItem(CACHE_KEY,JSON.stringify({stamp,data,at:Date.now()}))}catch(e){}}
+function clearCache(){try{localStorage.removeItem(CACHE_KEY)}catch(e){}}
+function explain(e){const m=String(e&&e.message||e);
+ if(m.indexOf("OLDSCRIPT")===0)return "구글 스크립트가 예전 버전이라 연결하지 못했어요. Code.gs를 새로 붙여 넣고 '새 버전'으로 배포했는지 확인해 주세요.";
+ if(m.indexOf("NETWORK")===0)return "구글 스크립트에 연결하지 못했어요. 인터넷을 확인하고, 웹 앱 배포의 액세스 권한이 '모든 사용자'인지 확인해 주세요.";
+ return "데이터를 불러오지 못했어요. ("+m+")"}
 let verAt=0;async function checkVer(){if(Date.now()-verAt<30000)return;verAt=Date.now();try{const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=await r.json();if(v.build&&v.build!==BUILD)showUpdate()}catch(e){}}
 function isPassErr(e){return String(e&&e.message||e).indexOf("PASSCODE")>=0}
 function askPass(wrong){clearTimeout(bootTimer);const b=$("boot");b.classList.remove("hidden");b.replaceChildren();
@@ -540,7 +549,7 @@ function makeDb(){
  const emit=c=>(subs[c]||[]).forEach(f=>f(snap(c)));
  function apply(data,force){COLS.forEach(c=>{const nv=data[c]||{};if(force||JSON.stringify(nv)!==JSON.stringify(cache[c])){cache[c]=nv;emit(c)}})}
  function seeUi(t){checkVer()}
- async function reload(force){const r=JSON.parse(await call("loadAll",JSON.stringify(COLS)));stamp=r.stamp;seeUi(r.ui||"");apply(r.data,force)}
+ async function reload(force){const r=JSON.parse(await call("loadAll",JSON.stringify(COLS)));stamp=r.stamp;seeUi(r.ui||"");apply(r.data,force);writeCache(r.stamp,r.data)}
  let busy=false;
  async function poll(full){if(busy||document.hidden)return;busy=true;try{if(full)await reload(false);else{const s=JSON.parse(await call("getStamp"));seeUi(s.ui||"");if(s.stamp!==stamp)await reload(false)}}catch(e){if(isPassErr(e))location.reload();else console.warn(e)}finally{busy=false}}
  const db={
@@ -552,7 +561,8 @@ function makeDb(){
      const r=JSON.parse(await call("patchAttendance",id,JSON.stringify(add),JSON.stringify(rem)));stamp=r.stamp;cache.attendance[id]=r.doc;emit("attendance");return}
     const r=JSON.parse(await call("setDoc",c,id,JSON.stringify(d)));stamp=r.stamp;cache[c][id]=JSON.parse(JSON.stringify(d));emit(c)},
    delete:async()=>{const r=JSON.parse(await call("deleteDoc",c,id));stamp=r.stamp;delete cache[c][id];emit(c)}}},
-  start:async()=>{await reload(true);setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll(false)})}
+  prime:data=>{apply(data,true)},
+  start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll(false)})}
  };
  return db}
 
@@ -565,15 +575,21 @@ function hook(db){
    const ae=document.activeElement;if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&ae.type!=="checkbox")))return;render()},
   e=>{console.error(e);S.loaded[c]=true;render()})})}
 
-let started=false;
+let DB=null,loading=false;
 async function start(){
- try{const a=JSON.parse(await call("auth"));if(!a.ok){askPass(!!getPass());return}}
- catch(e){clearTimeout(bootTimer);$("boot").textContent="데이터 시트에 연결하지 못했어요. 잠시 후 다시 열어 주세요.";console.error(e);return}
- $("boot").textContent="불러오는 중이에요.";
- if(started)return;started=true;
- const db=makeDb();hook(db);
- try{await db.start()}catch(e){started=false;if(isPassErr(e)){askPass(true);return}clearTimeout(bootTimer);$("boot").textContent="데이터를 불러오지 못했어요. "+(e&&e.message||"");console.error(e)}
-}
+ if(loading)return;loading=true;
+ if(!DB){DB=makeDb();hook(DB)}
+ const c=readCache();
+ if(c&&!DB.primed){DB.prime(c.data);DB.primed=true;setState("최신 내용 확인 중…")}
+ else if(!c)$("boot").textContent="불러오는 중이에요. 처음 열 때는 몇 초 걸릴 수 있어요.";
+ try{await DB.start(!!DB.primed);clearTimeout(bootTimer);setState("")}
+ catch(e){console.error(e);
+  if(isPassErr(e)){const had=!!DB.primed;clearCache();if(had){location.reload();return}loading=false;askPass(!!getPass());return}
+  clearTimeout(bootTimer);
+  if(DB.primed){setState("최신 내용을 불러오지 못했어요. 잠시 후 다시 시도해요.");setTimeout(()=>{loading=false;start()},15000)}
+  else{const b=$("boot");b.classList.remove("hidden");b.replaceChildren(el("div",{text:explain(e)}),el("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{loading=false;start()},text:"다시 시도"}))}
+ }
+ loading=false}
 window.addEventListener("beforeunload",e=>{if(pending){flushAtt()}});
 start();
 })();
