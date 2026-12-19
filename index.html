@@ -220,6 +220,13 @@ img,svg{max-width:100%}
 .qn-ok{white-space:nowrap;min-width:44px}
 .qn-ok:disabled{opacity:1;color:var(--green);border-color:transparent;background:var(--green-bg)}
 .sc-f .qn input{font-size:16px;padding:8px 10px}
+.cg-nav{flex-wrap:wrap}
+.cg-hint{font-size:12px;margin-left:auto}
+@media (min-width:760px){.cg-hint{display:none}}
+@keyframes calL{from{opacity:.2;transform:translateX(24px)}to{opacity:1;transform:none}}
+@keyframes calR{from{opacity:.2;transform:translateX(-24px)}to{opacity:1;transform:none}}
+.cal-wrap.slide-l{animation:calL .22s ease-out}.cal-wrap.slide-r{animation:calR .22s ease-out}
+#tab-cal{touch-action:pan-y}
 </style>
 <main class="wrap">
 <div id="boot" class="notice">불러오는 중이에요.</div>
@@ -241,7 +248,7 @@ const KINDS=["행사","예배","교육","교사","기타"];
 const TABS=["home","sun","att","visit","cal","db","info"];
 const TODAY=ymd(new Date());
 const S={attconf:{},students:{},visitors:{},att:{},events:{},sundays:{},info:null,db:null,loaded:{},tab:"home",attDate:lastSunday(new Date()),
- filter:{q:"",grade:"",teacher:"",status:"재적"},calYear:Number(TODAY.slice(0,4)),calKinds:new Set(KINDS.concat(["생일"])),sunYear:Number(TODAY.slice(0,4))+(Number(TODAY.slice(5,7))===12?1:0)};
+ filter:{q:"",grade:"",teacher:"",status:"재적"},calKinds:new Set(KINDS.concat(["생일"])),sunYear:Number(TODAY.slice(0,4))+(Number(TODAY.slice(5,7))===12?1:0)};
 const COLS=["students","visitors","attendance","events","sundays","info","attconfirm"];
 const $=id=>document.getElementById(id);
 function el(tag,attrs,...kids){const e=document.createElement(tag);if(attrs)for(const k in attrs){const v=attrs[k];if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k==="text")e.textContent=v;else e.setAttribute(k,v===true?"":v);}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
@@ -367,23 +374,27 @@ function sortT(a,b){return a==="미배정"?1:b==="미배정"?-1:a.localeCompare(
 /* ---------- CALENDAR ---------- */
 function renderCal(){
 const root=$("tab-cal");root.replaceChildren();
-const years=new Set([S.calYear,Number(TODAY.slice(0,4))]);eventsList().forEach(e=>years.add(Number(e.start.slice(0,4))));
-const ys=el("select",{onchange:e=>{S.calYear=Number(e.target.value);S.calMonth=S.calYear===Number(TODAY.slice(0,4))?TODAY.slice(0,7):S.calYear+"-01";renderCal()}},[...years].sort().map(y=>el("option",{value:y,text:y+"년"})));ys.value=String(S.calYear);
-root.append(el("div",{class:"row"},ys,el("div",{class:"chips"},KINDS.concat(["생일"]).map(k=>el("button",{class:"chip"+(S.calKinds.has(k)?" on":""),onclick:()=>{S.calKinds.has(k)?S.calKinds.delete(k):S.calKinds.add(k);renderCal()},text:k}))),el("button",{class:"btn primary",style:"margin-left:auto",onclick:()=>openEvent(null),text:"일정 추가"})));
-const y=String(S.calYear);
-const items=eventsList().filter(e=>e.start.slice(0,4)===y).concat(birthdaysIn(S.calYear)).filter(e=>S.calKinds.has(e.kind||"기타")).sort((a,b)=>a.start.localeCompare(b.start)||(a.virtual?1:0)-(b.virtual?1:0));
-const wrap=el("div",{class:"cal-wrap"});root.append(wrap);
-const lw=el("div",{class:"cal-list"});wrap.append(lw,calGrid());
-const curM=S.calMonth||TODAY.slice(0,7);requestAnimationFrame(()=>{const t=lw.querySelector('[data-m="'+curM+'"]');if(t&&getComputedStyle(lw).overflowY==="auto")lw.scrollTop=t.offsetTop-lw.offsetTop})
-if(!items.length){lw.append(el("div",{class:"notice",text:"이 해에는 일정이 없어요."}));return}
-for(let m=1;m<=12;m++){const mm=y+"-"+pad(m);const its=items.filter(e=>e.start.slice(0,7)===mm);if(!its.length)continue;
- lw.append(el("div",{class:"month"+(mm===curM?" cur":""),"data-m":mm},el("div",{class:"m",text:m+"월"}),el("div",null,its.map(e=>el("div",{class:"evt"+((e.end||e.start)<TODAY?" past":""),onclick:()=>e.virtual?openStudent(e.sid):openEvent(e.id)},el("span",{class:"d",text:e.end?md(e.start)+"~"+md(e.end):mdw(e.start)}),el("span",{text:e.title}),el("span",{class:"tag k-"+(e.kind||"기타"),text:e.kind||"기타"}),e.memo?el("span",{class:"memo",text:e.memo}):null)))))}
-root.append(el("p",{class:"muted",style:"font-size:13px",text:"생일은 명단에 적힌 생일로 자동 표시돼요."}));
+const mm=S.calMonth||TODAY.slice(0,7);const Y=Number(mm.slice(0,4)),M=Number(mm.slice(5,7));const days=new Date(Y,M,0).getDate();
+const go=n=>{const d=new Date(Y,M-1+n,1);S.calMonth=d.getFullYear()+"-"+pad(d.getMonth()+1);S.calDir=n>0?"l":"r";renderCal()};
+root.append(el("div",{class:"row"},el("div",{class:"chips"},KINDS.concat(["생일"]).map(k=>el("button",{class:"chip"+(S.calKinds.has(k)?" on":""),onclick:()=>{S.calKinds.has(k)?S.calKinds.delete(k):S.calKinds.add(k);renderCal()},text:k}))),el("button",{class:"btn primary",style:"margin-left:auto",onclick:()=>openEvent(null,mm===TODAY.slice(0,7)?TODAY:mm+"-01"),text:"일정 추가"})));
+const isNow=mm===TODAY.slice(0,7);
+root.append(el("div",{class:"cg-nav"},el("button",{class:"btn sm",title:"이전 달",onclick:()=>go(-1),text:"‹"}),el("b",{text:Y+"년 "+M+"월"}),el("button",{class:"btn sm",title:"다음 달",onclick:()=>go(1),text:"›"}),
+ isNow?null:el("button",{class:"btn sm ghost",onclick:()=>{S.calDir=mm<TODAY.slice(0,7)?"l":"r";S.calMonth=TODAY.slice(0,7);renderCal()},text:"이번 달로"}),
+ el("span",{class:"muted cg-hint",text:"옆으로 밀면 달이 바뀌어요"})));
+const evs=eventsList().concat(birthdaysIn(Y-1),birthdaysIn(Y),birthdaysIn(Y+1)).filter(e=>S.calKinds.has(e.kind||"기타"));
+const m0=mm+"-01",m1=mm+"-"+pad(days);
+const its=evs.filter(e=>e.start<=m1&&(e.end||e.start)>=m0).sort((a,b)=>a.start.localeCompare(b.start)||(a.virtual?1:0)-(b.virtual?1:0));
+const wrap=el("div",{class:"cal-wrap"+(S.calDir?" slide-"+S.calDir:"")});S.calDir="";root.append(wrap);
+const lw=el("div",{class:"cal-list"});
+if(!its.length)lw.append(el("div",{class:"notice",text:"이 달에는 일정이 없어요."}));
+else lw.append(el("div",null,its.map(e=>el("div",{class:"evt"+((e.end||e.start)<TODAY?" past":""),onclick:()=>e.virtual?openStudent(e.sid):openEvent(e.id)},el("span",{class:"d",text:e.end?md(e.start)+"~"+md(e.end):mdw(e.start)}),el("span",{text:e.title}),el("span",{class:"tag k-"+(e.kind||"기타"),text:e.kind||"기타"}),e.memo?el("span",{class:"memo",text:e.memo}):null))));
+wrap.append(lw,calGrid(mm,evs));
+root.append(el("p",{class:"muted",style:"font-size:13px",text:"생일은 재적 DB에 적힌 생일로 자동 표시돼요."}));
+let sx=0,sy=0;root.ontouchstart=e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY};
+root.ontouchend=e=>{if(document.querySelector(".sheet"))return;const t=e.changedTouches[0];const dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dy)<45)go(dx<0?1:-1)};
 }
-function calGrid(){const mm=S.calMonth||TODAY.slice(0,7);const Y=Number(mm.slice(0,4)),M=Number(mm.slice(5,7));
+function calGrid(mm,evs){const Y=Number(mm.slice(0,4)),M=Number(mm.slice(5,7));
  const first=new Date(Y,M-1,1);const days=new Date(Y,M,0).getDate();const weeks=Math.ceil((first.getDay()+days)/7);
- const evs=eventsList().concat(birthdaysIn(Y-1),birthdaysIn(Y),birthdaysIn(Y+1)).filter(e=>S.calKinds.has(e.kind||"기타"));
- const go=n=>{const d=new Date(Y,M-1+n,1);S.calMonth=d.getFullYear()+"-"+pad(d.getMonth()+1);S.calYear=d.getFullYear();renderCal()};
  const g=el("div",{class:"cg"},["일","월","화","수","목","금","토"].map((w,i)=>el("div",{class:"wd"+(i===0?" sun":""),text:w})));
  for(let i=0;i<weeks*7;i++){const dt=new Date(Y,M-1,1-first.getDay()+i);const d=ymd(dt);
   const L=evs.filter(e=>e.start<=d&&(e.end||e.start)>=d).sort((a,b)=>(a.virtual?1:0)-(b.virtual?1:0)||a.start.localeCompare(b.start));
@@ -391,8 +402,7 @@ function calGrid(){const mm=S.calMonth||TODAY.slice(0,7);const Y=Number(mm.slice
    el("div",{class:"n",text:String(dt.getDate())}),
    L.slice(0,4).map(e=>el("div",{class:"ce k-"+(e.kind||"기타"),title:e.title+(e.memo?" · "+e.memo:""),onclick:ev=>{ev.stopPropagation();e.virtual?openStudent(e.sid):openEvent(e.id)},text:e.title})),
    L.length>4?el("div",{class:"more",text:"+"+(L.length-4)+"개 더"}):null))}
- return el("div",{class:"cal-grid"},el("div",{class:"cg-nav"},el("button",{class:"btn sm",onclick:()=>go(-1),text:"‹"}),el("b",{text:Y+"년 "+M+"월"}),el("button",{class:"btn sm",onclick:()=>go(1),text:"›"}),
-  el("button",{class:"btn sm ghost",onclick:()=>{S.calMonth=TODAY.slice(0,7);S.calYear=Number(TODAY.slice(0,4));renderCal()},text:"오늘"}),el("span",{class:"muted",style:"font-size:12px;margin-left:auto",text:"빈 칸을 누르면 그날 일정을 추가해요"})),g)}
+ return el("div",{class:"cal-grid"},g)}
 function openEvent(id,date){const e=id?S.events[id]:{title:"",kind:"행사",start:date||TODAY,end:"",memo:""};
  const t=el("input",{value:e.title,style:"width:100%"});const k=el("select",null,KINDS.map(x=>el("option",{value:x,text:x})));k.value=e.kind||"기타";
  const s=el("input",{type:"date",value:e.start});const en=el("input",{type:"date",value:e.end||""});const m=el("input",{value:e.memo||"",style:"width:100%"});const err=el("div",{class:"status",style:"color:var(--red)"});
@@ -617,7 +627,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219111056";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219111653";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
