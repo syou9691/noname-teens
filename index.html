@@ -543,7 +543,7 @@ function nextDutyBox(d){const u=duty(d);const sd=S.sundays[d]||{};const need=u.t
   need?el("div",{class:"need-msg",text:(u.teacher==="교사"?"선생님들":u.teacher+" 선생님")+", "+[!u.prayer?"대표기도":null,!u.offering?"헌금위원":null].filter(Boolean).join("·")+" 이름을 적어 주세요."}):null,
   el("div",{class:"sc-f"},el("label",null,el("span",{text:"대표기도"}),quickName(d,"prayer",true)),el("label",null,el("span",{text:"헌금위원"}),quickName(d,"offering",true))),
   sd.sermon?el("div",{class:"muted",style:"font-size:13px;margin-top:8px",text:"설교 "+sd.sermon+(sd.passage?" · "+sd.passage:"")}):null)}
-function canStore(){return (S.srvVer||0)>=2}
+function canStore(){return true}
 function meetBody(text){const L=lines(text);const body=el("div",{class:"meet"});let ul=null;
  L.forEach(l=>{const t=l.trim();if(/^[-·•]\s*/.test(t)){if(!ul){ul=el("ul");body.append(ul)}ul.append(el("li",{text:t.replace(/^[-·•]\s*/,"")}))}
   else{ul=null;body.append(el("div",{class:/^\d+[.)]/.test(t)?"meet-h":"meet-p",text:t}))}});return body}
@@ -949,7 +949,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219160327";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219161106";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
