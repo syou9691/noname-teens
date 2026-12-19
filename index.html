@@ -181,7 +181,7 @@ img,svg{max-width:100%}
 
 <script>
 (function(){
-const GRADES=["중1","중2","중3","고1","고2","고3","미정"];
+const GRADES=["중1","중2","중3","고1","고2","고3","예비 중1","미정"];
 const STATUSES=["재적","장결","졸업"];
 const KINDS=["행사","예배","교육","교사","기타"];
 const TABS=["home","sun","att","visit","cal","db","info"];
@@ -202,7 +202,8 @@ function md(s){if(!s)return "";const p=s.split("-");return Number(p[1])+"/"+Numb
 function mdw(s){return md(s)+" ("+WD[parse(s).getDay()]+")"}
 function byGradeName(a,b){const g=GRADES.indexOf(a.grade)-GRADES.indexOf(b.grade);return g||a.name.localeCompare(b.name,"ko")}
 function list(){return Object.entries(S.students).map(([id,d])=>Object.assign({id},d))}
-function active(){return list().filter(s=>s.status==="재적")}
+function active(){return list().filter(s=>s.status==="재적"&&s.grade!=="예비 중1")}
+function prelist(){return list().filter(s=>s.status==="재적"&&s.grade==="예비 중1").sort((a,b)=>a.name.localeCompare(b.name,"ko"))}
 function teachers(){const t=new Set(["김경아","김주희","김태민","도윤지","마이슬","배인찬","오현석","이보혜"]);list().forEach(s=>{if(s.teacher)t.add(s.teacher)});return [...t].sort((a,b)=>a.localeCompare(b,"ko"))}
 function attDates(){return Object.keys(S.att).filter(d=>(S.att[d].present||[]).length).sort()}
 function present(date){return new Set((S.att[date]&&S.att[date].present)||[])}
@@ -302,6 +303,7 @@ if(ds.length){const recent=ds.slice(-10);const max=Math.max(act.length,1);
 const un=act.filter(s=>!s.teacher).sort(byGradeName);
 root.append(el("div",{class:"muted",style:"font-size:13px;margin:14px 0 6px",text:"반 배정이 필요한 학생 · "+un.length+"명"}));
 root.append(un.length?el("div",{class:"chips"},un.map(s=>el("button",{class:"chip",onclick:()=>openStudent(s.id),text:s.name+" ("+s.grade+")"}))):el("div",{class:"muted",style:"font-size:14px",text:"모두 배정됐어요."}));
+const pre=prelist();if(pre.length){root.append(el("div",{class:"muted",style:"font-size:13px;margin:14px 0 6px",text:"예비 중1 · "+pre.length+"명 (1월부터 반 배정, 지금은 출석과 재적 인원에서 빠져요)"}));root.append(el("div",{class:"chips"},pre.map(s=>el("button",{class:"chip",onclick:()=>openStudent(s.id),text:s.name}))))}
 }
 function sundayBox(label,d){const sd=S.sundays[d]||{};return el("div",{class:"box"},el("div",{class:"box-h"},el("b",{text:label+" · "+md(d)}),el("button",{class:"btn sm ghost",onclick:()=>openSunday(d),text:"편집"})),
   el("div",{class:"form",style:"grid-template-columns:72px 1fr;gap:4px 10px;font-size:14px"},
@@ -515,7 +517,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219100909";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219101519";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
