@@ -534,6 +534,14 @@ section.enter{animation:enterUp .22s cubic-bezier(.2,.8,.2,1)}
 @media (max-width:640px){.hscroll{margin:0 -12px;padding:2px 12px}}
 @media (min-width:900px){.home2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 32px}}
 
+/* 홈 방문자 칸 */
+.tbtn.vis{border:1px solid var(--line);color:var(--muted)}
+.tbtn.vis.has{border-color:#d4a017;background:rgba(212,160,23,.12)}
+.tbtn.vis.has b,.tbtn.vis.has small{color:#9a7200}
+[data-theme=dark] .tbtn.vis.has b,[data-theme=dark] .tbtn.vis.has small{color:#f0c75e}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tbtn.vis.has b,:root:not([data-theme="light"]) .tbtn.vis.has small{color:#f0c75e}}
+.vadd.flash{animation:grpFlash 1.4s ease-out}
+.hsplit{font-size:13px;color:var(--muted);margin:4px 0 2px}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -678,13 +686,13 @@ const sec=(title,sub,go,...body)=>el("section",{class:"hs"},el("button",{class:"
 const wrap=el("div",{class:"home2"});root.append(wrap);
 // ① 이번 주일 출석
 {const cd=lastSunday(new Date());const pp=present(cd);const G={};act.forEach(s=>{if(s.teacher)(G[s.teacher]=G[s.teacher]||[]).push(s)});
- const cfm=confOf(cd);const allT=Object.keys(G).sort(sortT);const done=allT.filter(t=>cfm[t]);const notYet=allT.filter(t=>!cfm[t]);const n=act.filter(s=>pp.has(s.id)).length;
+ const cfm=confOf(cd);const allT=Object.keys(G).sort(sortT);const done=allT.filter(t=>cfm[t]);const notYet=allT.filter(t=>!cfm[t]);const n=act.filter(s=>pp.has(s.id)).length;const visL=Object.values(S.visitors||{}).filter(v=>!v.registered&&(v.firstVisit===cd||["w1","w2","w3"].some(k=>v[k]===cd)));const nv=visL.length;const tot=n+nv;
  const tm=at=>{const d=new Date(at);return isNaN(d)?"":pad(d.getHours())+":"+pad(d.getMinutes())};
  const goAtt=()=>{S.attDate=cd;goTab("att")};
  wrap.append(sec("이번 주일 출석",KD(cd)+" 주일 · "+(allT.length&&!notYet.length?"모든 반 출석 완료":"출석 완료 "+done.length+" / "+allT.length+"반"),goAtt,
-  el("div",{class:"hcard",style:"cursor:pointer",onclick:goAtt},el("div",{class:"hbig"},el("div",null,el("b",{text:pp.size?String(n):"–"}),el("span",{class:"u",text:pp.size?"명 출석":"아직 기록 없음"})),el("span",{class:"r",text:done.length+" / "+allT.length+"반 완료"})),
+  el("div",{class:"hcard",style:"cursor:pointer",onclick:goAtt},el("div",{class:"hbig"},el("div",null,el("b",{text:(pp.size||nv)?String(tot):"–"}),el("span",{class:"u",text:(pp.size||nv)?"명 출석":"아직 기록 없음"})),el("span",{class:"r",text:done.length+" / "+allT.length+"반 완료"})),(pp.size||nv)?el("div",{class:"hsplit",text:"재적 "+n+"명 · 방문자 "+nv+"명"}):null,
    el("div",{class:"hbar"},el("i",{style:"width:"+(allT.length?Math.round(done.length/allT.length*100):0)+"%"}))),
-  el("div",{class:"tgrid"},allT.map(t=>el("button",{type:"button",class:"tbtn"+(cfm[t]?" done":""),title:t+(cfm[t]?" · 출석 완료 "+tm(cfm[t].at):" · 아직"),onclick:()=>{S.attDate=cd;S.attFocus=t;goTab("att")}},el("b",{text:t}),cfm[t]?el("small",null,el("span",{class:"ck",text:"✓"}),el("span",{class:"tm",text:" "+tm(cfm[t].at)})):el("small",null,el("span",{class:"tm",text:"아직"})))))))}
+  el("div",{class:"tgrid"},allT.map(t=>el("button",{type:"button",class:"tbtn"+(cfm[t]?" done":""),title:t+(cfm[t]?" · 출석 완료 "+tm(cfm[t].at):" · 아직"),onclick:()=>{S.attDate=cd;S.attFocus=t;goTab("att")}},el("b",{text:t}),cfm[t]?el("small",null,el("span",{class:"ck",text:"✓"}),el("span",{class:"tm",text:" "+tm(cfm[t].at)})):el("small",null,el("span",{class:"tm",text:"아직"})))),el("button",{type:"button",class:"tbtn vis"+(nv?" has":""),title:"이번 주일 방문자 기록하기",onclick:()=>{S.attDate=cd;S.visitOpen=true;goTab("visit")}},el("b",{text:"방문자"}),el("small",null,el("span",{class:"vn",text:nv+"명"}))))))}
 const ns=nextSunday();const n2=addDays(ns,7);
 // ② 이번 주 예배
 {const sd=S.sundays[ns]||{};const u=duty(ns);const who=u.teacher?(u.teacher==="교사"||u.teacher==="없음"?u.teacher:u.teacher+" 반"):"–";
@@ -1072,9 +1080,11 @@ const root=$("tab-visit");root.replaceChildren();
 root.append(el("p",{class:"muted",style:"font-size:14px;margin-top:0",text:"처음 온 친구를 적어 두고, 오는 주마다 주차 칸을 눌러 표시해요. 3주 교육을 마치면 '등록'을 눌러 재적 명단에 올려요."}));
 const n=el("input",{placeholder:"이름"});const g=el("select",null,el("option",{value:"",text:"학년"}),GRADES.slice(0,6).map(x=>el("option",{value:x,text:x})));const fv=el("input",{type:"date",value:S.attDate});const ld=el("input",{placeholder:"인도자 (데려온 친구)"});
 const add=()=>{const nm=n.value.trim();if(!nm){n.focus();return}const v={name:nm,grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),w1:"",w2:"",w3:"",registered:"",createdAt:new Date().toISOString()};const vid=rid("v_");S.visitors[vid]=v;write("visitors/"+vid,r=>r.set(v));renderVisit()};
-root.append(el("details",{class:"box vadd",open:!Object.keys(S.visitors).length},el("summary",{text:"+ 방문자 추가"}),
+const vOpen=!Object.keys(S.visitors).length||!!S.visitOpen;const vJump=!!S.visitOpen;S.visitOpen=false;fv.value=S.attDate;
+root.append(el("details",{class:"box vadd",open:vOpen},el("summary",{text:"+ 방문자 추가"}),
  el("div",{class:"vadd-f"},el("label",null,el("span",{text:"이름"}),n),el("label",null,el("span",{text:"학년"}),g),el("label",null,el("span",{text:"처음 온 날"}),fv),el("label",null,el("span",{text:"인도자"}),ld)),
  el("button",{class:"btn primary",style:"margin-top:10px;width:100%",onclick:add,text:"추가"})));
+if(vJump){const dd=root.querySelector(".vadd");if(dd){dd.classList.add("flash");setTimeout(()=>{try{dd.scrollIntoView({block:"start",behavior:"smooth"})}catch(_){}},60);setTimeout(()=>dd.classList.remove("flash"),1400)}}
 const V=Object.entries(S.visitors).map(([id,v])=>Object.assign({id},v)).sort((a,b)=>(a.registered?1:0)-(b.registered?1:0)||(b.firstVisit||"").localeCompare(a.firstVisit||""));
 if(!V.length){root.append(el("div",{class:"notice",text:"기록된 방문자가 없어요."}));return}
 const wk=(v,k,i)=>el("button",{class:"wk"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()}},el("small",{text:i+"주차"}),el("span",{text:v[k]?"✓ "+md(v[k]):"–"}));
@@ -1115,7 +1125,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219170637";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219170915";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
