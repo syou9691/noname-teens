@@ -542,6 +542,15 @@ section.enter{animation:enterUp .22s cubic-bezier(.2,.8,.2,1)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tbtn.vis.has b,:root:not([data-theme="light"]) .tbtn.vis.has small{color:#f0c75e}}
 .vadd.flash{animation:grpFlash 1.4s ease-out}
 .hsplit{font-size:13px;color:var(--muted);margin:4px 0 2px}
+/* 날짜·시간 칸이 아이폰에서 밖으로 삐져나오지 않게 */
+.vadd-f{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.form{grid-template-columns:84px minmax(0,1fr)}
+@media (max-width:639px){.form{grid-template-columns:72px minmax(0,1fr)}}
+.form>*,.vadd-f>*,.vadd-f label{min-width:0}
+input[type=date],input[type=time],input[type=datetime-local],input[type=month]{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;min-height:42px;line-height:1.2;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
+.row>input[type=date],.row>input[type=time]{display:inline-block;width:auto;flex:1 1 0;min-width:0}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -1125,7 +1134,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219170915";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219171542";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
