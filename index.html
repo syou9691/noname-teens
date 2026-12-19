@@ -127,7 +127,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-bg);borde
 .dbt input:hover,.dbt select:hover{border-color:var(--line)}.dbt input:focus,.dbt select:focus{background:var(--bg)}
 .dbt td.n{color:var(--muted);font-size:12px;text-align:right;padding-right:6px}.dbt th{position:sticky;top:0;background:var(--bg)}
 .rot{color:var(--muted);font-style:italic}
-#tabs{scrollbar-width:none;-webkit-overflow-scrolling:touch}#tabs::-webkit-scrollbar{display:none}
+#tabs{scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
 .tbl td input{max-width:100%}
 img,svg{max-width:100%}
 @media (max-width:640px){
@@ -272,9 +272,9 @@ img,svg{max-width:100%}
 /* ---- 기본 UX 정리 ---- */
 :root{--hdr:110px}
 #tabs{scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
-#tabs{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;align-items:stretch}
+#tabs{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:none;align-items:stretch}
 #tabs .tabbtn{touch-action:pan-x}
-html,body{overscroll-behavior-y:none;touch-action:pan-x pan-y}
+html,body{overscroll-behavior:none;touch-action:pan-x pan-y}
 .brand-home{cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button,a,input,select,textarea,label,summary,.chip,.btn{touch-action:manipulation}
 #tabs.more-r{-webkit-mask-image:linear-gradient(to right,#000 82%,transparent);mask-image:linear-gradient(to right,#000 82%,transparent)}
@@ -370,7 +370,12 @@ window.goHome=function(){if(document.querySelector(".sheet"))return;if(S.tab==="
  document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false})})();
 function setHdr(){const h=document.getElementById("topbar");if(h)document.documentElement.style.setProperty("--hdr",h.offsetHeight+"px")}
 function tabFade(){const n=document.getElementById("tabs");if(!n)return;n.classList.toggle("more-r",n.scrollLeft+n.clientWidth<n.scrollWidth-4);n.classList.toggle("more-l",n.scrollLeft>4)}
-document.getElementById("tabs").addEventListener("scroll",tabFade,{passive:true});window.addEventListener("resize",tabFade);
+document.getElementById("tabs").addEventListener("scroll",tabFade,{passive:true});
+/* 탭 줄 양 끝에서 더 밀리지 않게 (아이폰 튕김 막기) */
+(function(){const n=document.getElementById("tabs");let lx=0;
+ n.addEventListener("touchstart",e=>{lx=e.touches[0].clientX},{passive:true});
+ n.addEventListener("touchmove",e=>{if(e.touches.length!==1)return;const x=e.touches[0].clientX,dx=x-lx;lx=x;const max=n.scrollWidth-n.clientWidth;
+  if(max<=1||(dx>0&&n.scrollLeft<=0)||(dx<0&&n.scrollLeft>=max-1)){e.preventDefault();if(n.scrollLeft<0)n.scrollLeft=0;if(n.scrollLeft>max)n.scrollLeft=max}},{passive:false})})();window.addEventListener("resize",tabFade);
 window.addEventListener("resize",setHdr);
 function paintTabs(){setHdr();setTimeout(tabFade,0);document.querySelectorAll("#tabs button").forEach(b=>{b.classList.toggle("on",b.dataset.tab===S.tab);if(b.dataset.tab===S.tab&&b.scrollIntoView&&b.parentNode.scrollWidth>b.parentNode.clientWidth){const n=b.parentNode;n.scrollLeft=Math.max(0,b.offsetLeft-n.clientWidth/2+b.offsetWidth/2)}});TABS.forEach(t=>$("tab-"+t).classList.toggle("hidden",t!==S.tab))}
 function ready(){return COLS.every(c=>S.loaded[c])}
@@ -771,7 +776,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219145822";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261219150919";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
