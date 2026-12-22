@@ -587,6 +587,14 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .dp-item:first-child{border-top:0;padding-top:2px}
 .dp-item .ce{flex:none;font-size:11.5px}
 .dp-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 출석: 저장 안 된 반 표시 */
+.tag.unsaved{margin-left:8px;background:rgba(212,120,0,.14);color:#b45f00;border:1px solid rgba(212,120,0,.35)}
+[data-theme=dark] .tag.unsaved{color:#ffb870}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .tag.unsaved{color:#ffb870}}
+.group.dirty{box-shadow:0 0 0 2px rgba(212,120,0,.45)}
+.btn.need{animation:needPulse 1.6s ease-in-out infinite}
+@keyframes needPulse{0%,100%{box-shadow:0 0 0 0 rgba(43,76,134,.0)}50%{box-shadow:0 0 0 4px rgba(43,76,134,.25)}}
+@media (prefers-reduced-motion: reduce){.btn.need{animation:none}}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -662,20 +670,21 @@ function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));const b=S.inf
   d._list={todos:{add:d.todos.filter(x=>!has(oldT,x.t)),del:oldT.filter(x=>!has(d.todos,x.t)).map(x=>x.t),done:d.todos.filter(x=>{const o=oldT.find(y=>y.t===x.t);return o&&!!o.done!==!!x.done}).map(x=>[x.t,!!x.done])}};d._ch=d._ch.filter(k=>k!=="todos")}
  S.infoSrv=JSON.parse(JSON.stringify(stripMeta(d)));write("info/main",ref=>ref.set(d))}
 
-function goTab(t){if(S.tab==="db"&&t!=="db")dbLeaveOk();const changed=S.tab!==t;S.tab=t;render();if(changed&&t!=="cal")try{window.scrollTo(0,0)}catch(e){}}
+function goTab(t){if(S.tab==="db"&&t!=="db")dbLeaveOk();if(S.tab==="att"&&t!=="att"&&attHasUnsent()&&!confirm("저장 안 한 출석 체크 "+attUnsavedCount()+"개가 있어요. 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하지 않고 다른 탭으로 갈까요? (돌아오면 체크한 그대로 남아 있어요)"))return;const changed=S.tab!==t;S.tab=t;render();if(changed&&t!=="cal")try{window.scrollTo(0,0)}catch(e){}}
 document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>goTab(b.dataset.tab)));
 const MORE_TABS=["visit","cal","db","info"];
 function openMore(){const m=$("moreSheet");m.querySelectorAll("button[data-t]").forEach(b=>b.classList.toggle("on",b.dataset.t===S.tab));m.classList.remove("hidden");m.setAttribute("aria-hidden","false")}
 function closeMore(){const m=$("moreSheet");m.classList.add("hidden");m.setAttribute("aria-hidden","true")}
 document.querySelectorAll("#bnav button").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.b;if(k==="more"){openMore();return}closeMore();goTab(k)}));
 $("moreSheet").addEventListener("click",e=>{const t=e.target.closest("button[data-t]");if(t){closeMore();goTab(t.dataset.t);return}if(e.target.dataset&&e.target.dataset.close)closeMore()});
-window.addEventListener("beforeunload",e=>{if(typeof dbPendCount==="function"&&dbPendCount()){e.preventDefault();e.returnValue=""}});
+window.addEventListener("beforeunload",e=>{if((typeof dbPendCount==="function"&&dbPendCount())||(typeof attHasUnsent==="function"&&attHasUnsent())){e.preventDefault();e.returnValue=""}});
 window.goHome=function(){if(document.querySelector(".sheet"))return;const n=typeof dbPendCount==="function"?dbPendCount():0;
  if(n&&!confirm("재적 DB에 저장 안 된 변경 "+n+"개가 있어요. 새로 고치면 사라져요. 그래도 새로 고칠까요?"))return;
+ const an=typeof attUnsavedCount==="function"?attUnsavedCount():0;if(an&&!confirm("저장 안 한 출석 체크 "+an+"개가 있어요. 새로 고치면 사라져요. 그래도 새로 고칠까요?"))return;if(an)Object.keys(attLocal).forEach(k=>delete attLocal[k]);
  const lg=document.getElementById("logo");if(lg){lg.classList.remove("pulse");void lg.offsetWidth;lg.classList.add("pulse")}
  S.tab="home";if(n&&S.dbPending)S.dbPending={};render();try{window.scrollTo(0,0)}catch(e){}
  if(window.claude&&window.claude.use)return;
- const go=()=>{try{location.reload()}catch(e){}};if(typeof attHasUnsent==="function"&&attHasUnsent()){flushAtt();setTimeout(go,600)}else setTimeout(go,250)};
+ const go=()=>{try{location.reload()}catch(e){}};setTimeout(go,250)};
 (function(){const box=document.querySelector(".brand-home");if(box)box.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();window.goHome()}})})();
 /* 확대 막기: 두 번 탭, 두 손가락 벌리기 모두 */
 (function(){const stop=e=>{e.preventDefault()};["gesturestart","gesturechange","gestureend"].forEach(t=>document.addEventListener(t,stop,{passive:false}));
@@ -977,16 +986,20 @@ function openSunday(d,full){const s=S.sundays[d]||{};const f={sermon:el("input",
 
 /* ---------- ATTENDANCE ---------- */
 let attTimer=null,attSeq=0;const attLocal={};
-/* 출석: 누른 상태를 바로 화면에 보여 주고, 저장은 뒤에서 모아서 보내요. 저장이 끝나기 전에 들어온 새로고침은 누른 상태를 덮지 않아요. */
-function saveAtt(date,set){const prev=new Set((S.att[date]&&S.att[date].present)||[]);const L=attLocal[date]||(attLocal[date]={ops:new Map(),seq:0,sent:0});
- set.forEach(id=>{if(!prev.has(id))L.ops.set(id,true)});prev.forEach(id=>{if(!set.has(id))L.ops.set(id,false)});
- L.seq=++attSeq;S.att[date]=Object.assign({},S.att[date]||{},{date,present:[...set]});clearTimeout(attTimer);setState("저장 대기…");attTimer=setTimeout(flushAtt,600)}
-function attHasUnsent(){return Object.keys(attLocal).some(d=>attLocal[d].ops.size&&attLocal[d].sent!==attLocal[d].seq)}
-function flushAtt(){clearTimeout(attTimer);Object.keys(attLocal).forEach(date=>{const L=attLocal[date];if(!L.ops.size){delete attLocal[date];return}if(L.sent===L.seq)return;const seq=L.seq;L.sent=seq;
- const snap=new Map(L.ops);const add=[],rem=[];snap.forEach((v,id)=>(v?add:rem).push(id));const present=(S.att[date]&&S.att[date].present)||[];
- Promise.resolve(write("attendance/"+date,ref=>ref.set({date,present:present.slice(),updatedAt:new Date().toISOString(),_add:add,_rem:rem}))).then(ok=>{const cur=attLocal[date];if(!cur)return;
-  if(ok){snap.forEach((v,id)=>{if(cur.ops.get(id)===v)cur.ops.delete(id)});if(!cur.ops.size&&cur.seq===seq)delete attLocal[date]}
-  else{if(cur.sent===seq)cur.sent=0;setState("저장하지 못했어요. 잠시 후 다시 보낼게요.");clearTimeout(attTimer);attTimer=setTimeout(flushAtt,4000)}})})}
+/* 출석: 누르면 화면에만 바뀌고, 반마다 '저장하고 출석 완료'를 눌러야 그 반 학생만 저장돼요. 다른 반 체크는 건드리지 않아요. */
+function saveAtt(date,set,now){const prev=new Set((S.att[date]&&S.att[date].present)||[]);const L=attLocal[date]||(attLocal[date]={ops:new Map(),orig:new Map(),seq:0,sent:0});
+ const put=(id,v)=>{if(!L.orig.has(id))L.orig.set(id,prev.has(id));if(L.orig.get(id)===v&&!now){L.ops.delete(id);L.orig.delete(id)}else L.ops.set(id,v)};
+ set.forEach(id=>{if(!prev.has(id))put(id,true)});prev.forEach(id=>{if(!set.has(id))put(id,false)});
+ L.seq=++attSeq;S.att[date]=Object.assign({},S.att[date]||{},{date,present:[...set]});if(now)return flushAtt(date,null)}
+function attUnsavedCount(){return Object.keys(attLocal).reduce((n,d)=>n+attLocal[d].ops.size,0)}
+function attHasUnsent(){return attUnsavedCount()>0}
+function classOf_(id){const s=S.students[id];return (s&&s.teacher)||"미배정"}
+function classOps(date,t){const L=attLocal[date];if(!L)return [];return [...L.ops.entries()].filter(([id])=>t==null||classOf_(id)===t)}
+function flushAtt(date,t){const L=attLocal[date];const ops=classOps(date,t);if(!ops.length)return Promise.resolve(true);
+ const add=ops.filter(x=>x[1]).map(x=>x[0]),rem=ops.filter(x=>!x[1]).map(x=>x[0]);const present=(S.att[date]&&S.att[date].present)||[];
+ return Promise.resolve(write("attendance/"+date,ref=>ref.set({date,present:present.slice(),updatedAt:new Date().toISOString(),_add:add,_rem:rem}))).then(ok=>{
+  if(ok){const cur=attLocal[date];if(cur){ops.forEach(([id,v])=>{if(cur.ops.get(id)===v){cur.ops.delete(id);cur.orig.delete(id)}});if(!cur.ops.size)delete attLocal[date]}}
+  else setState("저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.");return ok})}
 function mergeAtt(o){Object.keys(attLocal).forEach(d=>{const L=attLocal[d];if(!L.ops.size)return;const st=new Set((o[d]&&o[d].present)||[]);L.ops.forEach((v,id)=>v?st.add(id):st.delete(id));o[d]=Object.assign({},o[d]||{},{date:d,present:[...st]})});return o}
 function onAttSnap(o){S.att=mergeAtt(o);if(S.tab==="att"&&S.attPaint&&S.attPaintDate===S.attDate&&ready()&&!document.querySelector(".sheet")){S.attPaint();return true}return false}
 function renderAtt(){
@@ -994,20 +1007,22 @@ const root=$("tab-att");root.replaceChildren();
 const date=S.attDate;const act=active();
 const cnt=el("span",{class:"tag green"});
 root.append(el("div",{class:"row"},el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,-7);renderAtt()},text:"‹ 지난주"}),el("input",{type:"date",value:date,onchange:e=>{if(e.target.value){S.attDate=e.target.value;renderAtt()}}}),el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,7);renderAtt()},text:"다음주 ›"}),cnt));
-root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 누르면 바로 저장돼요. 반 체크가 끝나면 '출석 완료'를 눌러 주세요. 완료한 반은 홈의 '아직 안 한 반'에서 빠져요."}));
+root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 눌러 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
 if(canStore())root.append(el("div",{class:"row",style:"margin:-4px 0 12px"},el("button",{class:"btn sm",onclick:()=>dayNotes(date),text:"이 주일 반 기록 모아 보기"})));
 const gw=el("div",{class:"att-groups"});root.append(gw);
 let chipEls=[],grpEls=[];
 function paint(){const pp=present(date);cnt.textContent="출석 "+act.filter(s=>pp.has(s.id)).length+" / "+act.length;
  chipEls.forEach(([id,b])=>{const on=pp.has(id);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false")});
- grpEls.forEach(([g,n])=>{n.textContent=g.filter(s=>pp.has(s.id)).length+" / "+g.length+" "})}
+ grpEls.forEach(([g,n,t,bd,sb])=>{n.textContent=g.filter(s=>pp.has(s.id)).length+" / "+g.length+" ";const k=classOps(date,t).length;if(bd){bd.textContent="저장 안 됨 "+k;bd.classList.toggle("hidden",!k)}if(sb)sb.classList.toggle("need",!!k);const gEl=bd&&bd.closest(".group");if(gEl)gEl.classList.toggle("dirty",!!k)})}
 S.attPaint=paint;S.attPaintDate=date;
 function groups(){const pp=present(date);gw.replaceChildren();chipEls=[];grpEls=[];
  const G={};act.forEach(s=>{const t=s.teacher||"미배정";(G[t]=G[t]||[]).push(s)});
  Object.keys(G).sort(sortT).forEach(t=>{const g=G[t].sort(byGradeName);
-  const cf=t!=="미배정"&&confOf(date)[t];const num=el("span");grpEls.push([g,num]);
-  gw.append(el("div",{class:"group","data-t":t},el("div",{class:"group-h"},el("b",null,t==="미배정"?"미배정":t+" 반",cf?el("span",{class:"tag green",style:"margin-left:8px",text:"출석 완료 · "+hm(cf.at)}):null,(()=>{const L=g.map(x=>[x,absentStreak(x.id)]).filter(([x,n])=>n>=longWeeks());return L.length?el("span",{class:"long-note",text:"장결 "+L.map(([x,n])=>x.name+" "+n+"주").join(", ")}):null})()),el("span",{class:"muted",style:"font-size:13px"},num,
-    cf?el("button",{class:"btn sm",onclick:()=>{setConf(date,t,false);groups()},text:"다시 고치기"}):[el("button",{class:"btn sm",onclick:()=>{const s=present(date);g.forEach(x=>s.add(x.id));saveAtt(date,s);paint()},text:"전원 출석"})," ",t!=="미배정"?el("button",{class:"btn sm primary",onclick:()=>{flushAtt();setConf(date,t,true);groups()},text:"출석 완료"}):null])),
+  const cf=t!=="미배정"&&confOf(date)[t];const num=el("span");const badge=el("span",{class:"tag unsaved hidden"});
+  const saveBtn=cf?null:el("button",{class:"btn sm primary",onclick:async()=>{saveBtn.disabled=true;const old=saveBtn.textContent;saveBtn.textContent="저장 중…";const ok=await flushAtt(date,t);if(ok&&t!=="미배정")setConf(date,t,true);if(ok){groups();setState("저장됨")}else{saveBtn.disabled=false;saveBtn.textContent=old}},text:t!=="미배정"?"저장하고 출석 완료":"저장"});
+  grpEls.push([g,num,t,badge,saveBtn]);
+  gw.append(el("div",{class:"group","data-t":t},el("div",{class:"group-h"},el("b",null,t==="미배정"?"미배정":t+" 반",cf?el("span",{class:"tag green",style:"margin-left:8px",text:"출석 완료 · "+hm(cf.at)}):null,badge,(()=>{const L=g.map(x=>[x,absentStreak(x.id)]).filter(([x,n])=>n>=longWeeks());return L.length?el("span",{class:"long-note",text:"장결 "+L.map(([x,n])=>x.name+" "+n+"주").join(", ")}):null})()),el("span",{class:"muted",style:"font-size:13px"},num,
+    cf?el("button",{class:"btn sm",onclick:()=>{setConf(date,t,false);groups()},text:"다시 고치기"}):[el("button",{class:"btn sm",onclick:()=>{const s=present(date);g.forEach(x=>s.add(x.id));saveAtt(date,s);paint()},text:"전원 출석"})," ",saveBtn])),
    el("div",{class:"chips"},g.map(s=>{const b=el("button",{class:"chip"+(pp.has(s.id)?" on":""),type:"button",disabled:!!cf,style:cf?"cursor:default;opacity:.85":null,"aria-pressed":pp.has(s.id)?"true":"false",onclick:()=>{if(cf)return;const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);paint();b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")},onanimationend:()=>b.classList.remove("pop")},el("span",{class:"cname",text:s.name}));chipEls.push([s.id,b]);return b})),t!=="미배정"&&canStore()?classNoteBox(date,t,g,cf):null))});
  paint()}
 groups();
@@ -1088,7 +1103,7 @@ function longPaint(){lw.replaceChildren();const pp=present(date);
    el("td",{class:"memo",text:s.longSince?md(s.longSince):"–"}),
    el("td",null,s.lastContact?el("span",null,el("span",{text:md(s.lastContact)+" "}),el("span",{class:"memo",text:lastMemo(s)})):el("span",{class:"tag red",text:"기록 없음"})),
    el("td",null,el("span",{class:"row",style:"margin:0;flex-wrap:nowrap"},
-    el("button",{class:"chip"+(came?" on":""),onclick:()=>{const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);longPaint()},text:came?"왔어요":"출석"}),
+    el("button",{class:"chip"+(came?" on":""),onclick:()=>{const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st,true);longPaint()},text:came?"왔어요":"출석"}),
     came?el("button",{class:"btn sm",onclick:()=>backToActive(s.id),text:"재적으로"}):null,
     el("button",{class:"btn sm ghost",onclick:()=>openLong(s.id),text:"연락 기록"}))))}))));
  else lw.append(el("div",{class:"notice",text:"완전 장결자가 없어요."}));
@@ -1208,7 +1223,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222025848";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222035656";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
@@ -1299,7 +1314,7 @@ function makeDb(){
     try{const r=JSON.parse(await call("deleteDoc",c,id));delete cache[c][id];if(pend[c][id]===tok)delete pend[c][id];emit(c);if(before)logChange(c,id,before,null)}
     catch(e){if(pend[c][id]===tok)delete pend[c][id];emit(c);throw e}}}},
   prime:data=>{apply(data,true)},
-  start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(document.hidden){if(attHasUnsent())flushAtt();flushLog()}else poll(false)})}
+  start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(document.hidden){flushLog()}else poll(false)})}
  };
  return db}
 
@@ -1327,7 +1342,7 @@ async function start(){
   else{const b=$("boot");b.classList.remove("hidden");b.replaceChildren(el("div",{text:explain(e)}),el("button",{class:"btn sm",style:"margin-top:8px",onclick:()=>{loading=false;start()},text:"다시 시도"}))}
  }
  loading=false}
-window.addEventListener("beforeunload",e=>{if(attHasUnsent()){flushAtt()}});
+
 start();
 })();
 </script>
