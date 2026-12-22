@@ -657,7 +657,10 @@ function setState(t){const e=$("saveState");if(!e)return;e.textContent=t;e.class
 function stripMeta(d){const o=Object.assign({},d);Object.keys(o).forEach(k=>{if(k[0]==="_")delete o[k]});return o}
 function refFor(path){const r=S.db.doc(path);return S.db.acceptsMeta?r:{set:d=>r.set(stripMeta(d)),delete:()=>r.delete()}}
 function write(path,fn){chains[path]=(chains[path]||Promise.resolve()).then(()=>fn(refFor(path))).then(()=>{setState("저장됨");return true}).catch(e=>{setState("저장하지 못했어요. 다시 시도해 주세요.");console.error(e);return false});setState("저장 중…");return chains[path]}
-function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));write("info/main",ref=>ref.set(d))}
+function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));const b=S.infoSrv||{};d._ch=[...new Set(Object.keys(d).concat(Object.keys(b)))].filter(k=>k[0]!=="_"&&JSON.stringify(d[k])!==JSON.stringify(b[k]));
+ if(d._ch.indexOf("todos")>=0&&Array.isArray(d.todos)){const oldT=Array.isArray(b.todos)?b.todos:[];const has=(L,t)=>L.some(x=>x.t===t);
+  d._list={todos:{add:d.todos.filter(x=>!has(oldT,x.t)),del:oldT.filter(x=>!has(d.todos,x.t)).map(x=>x.t),done:d.todos.filter(x=>{const o=oldT.find(y=>y.t===x.t);return o&&!!o.done!==!!x.done}).map(x=>[x.t,!!x.done])}};d._ch=d._ch.filter(k=>k!=="todos")}
+ S.infoSrv=JSON.parse(JSON.stringify(stripMeta(d)));write("info/main",ref=>ref.set(d))}
 
 function goTab(t){if(S.tab==="db"&&t!=="db")dbLeaveOk();const changed=S.tab!==t;S.tab=t;render();if(changed&&t!=="cal")try{window.scrollTo(0,0)}catch(e){}}
 document.querySelectorAll("#tabs button").forEach(b=>b.addEventListener("click",()=>goTab(b.dataset.tab)));
@@ -693,7 +696,7 @@ function moveInd(anim){const n=document.getElementById("tabs");if(!n)return;let 
 document.addEventListener("touchstart",()=>{},{passive:true});
 window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveInd(false));
 function ready(){return COLS.every(c=>S.loaded[c])}
-let lastTouch=0;document.addEventListener("pointerdown",()=>{lastTouch=Date.now()},true);document.addEventListener("keydown",()=>{lastTouch=Date.now()},true);
+let lastTouch=0;["pointerdown","touchstart","click"].forEach(t=>document.addEventListener(t,()=>{lastTouch=Date.now()},true));document.addEventListener("keydown",()=>{lastTouch=Date.now()},true);
 let softT=null;function softRender(){clearTimeout(softT);const w=2200-(Date.now()-lastTouch);if(w>0){softT=setTimeout(softRender,Math.min(w+150,2400));return}render()}
 function render(){if(!ready())return;if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
 
@@ -707,9 +710,10 @@ function isField(t){return !!(t&&t.matches&&t.matches('input:not([type=checkbox]
 document.addEventListener("focusin",e=>{const t=e.target;if(!isField(t))return;document.body.classList.add("kb");const sh=t.closest(".sheet");const go=()=>{fitSheets();try{t.scrollIntoView({block:"center",behavior:"smooth"})}catch(_){}};setTimeout(go,120);setTimeout(go,400)});
 document.addEventListener("focusout",()=>setTimeout(()=>{if(!isField(document.activeElement)){document.body.classList.remove("kb");fitSheets()}},80));
 
-function confOf(date){return ((S.attconf[date]||{}).classes)||{}}
+function confOf(date){const o=Object.assign({},((S.attconf[date]||{}).classes)||{});Object.keys(S.attconf).forEach(k=>{const v=S.attconf[k];if(k.indexOf(date+"_")===0&&v&&v.teacher){if(v.on)o[v.teacher]={at:v.at};else delete o[v.teacher]}});return o}
 function setConf(date,teacher,on){const cur=confOf(date);const c=Object.assign({},cur);if(on)c[teacher]={at:new Date().toISOString()};else delete c[teacher];
- const v={date,classes:c};S.attconf[date]=v;write("attconfirm/"+date,r=>r.set(v))}
+ const cid=date+"_"+hexOf(teacher).slice(0,60);const v={date,teacher,on:on?"1":"",at:on?c[teacher].at:new Date().toISOString()};S.attconf[cid]=v;write("attconfirm/"+cid,r=>r.set(v));
+ const lg=S.attconf[date];if(!on&&lg&&lg.classes&&lg.classes[teacher]){const nl={date,classes:Object.assign({},lg.classes)};delete nl.classes[teacher];S.attconf[date]=nl;write("attconfirm/"+date,r=>r.set(Object.assign({},nl,{_ch:["date"],_sub:{classes:{[teacher]:null}}})))}}
 function hm(iso){const d=new Date(iso);return md(ymd(d))+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
 function absentStreak(id){const ds=attDates().reverse();let n=0;for(const d of ds){if(present(d).has(id))break;n++}return n}
 function lastN(id,n){return attDates().slice(-n).map(d=>present(d).has(id))}
@@ -795,7 +799,7 @@ function editNotice(id){const n=id?S.notices[id]:{date:TODAY,title:"",owner:"",b
  sheet(id?"공지 고치기":"새 공지",el("div",null,el("div",{class:"form"},el("label",{text:"제목"}),t,el("label",{text:"담당자"}),o),el("div",{style:"margin-top:10px"},b),err),
   close=>[id?el("button",{class:"btn danger",onclick:()=>{if(!confirm("이 공지를 지울까요?"))return;delete S.notices[id];write("notices/"+id,r=>r.delete());close()},text:"삭제"}):el("span"),
    el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!t.value.trim()&&!b.value.trim()){err.textContent="제목이나 내용을 적어 주세요.";return}
-    const nid=id||rid("n_");const now=new Date().toISOString();const v=Object.assign({},n,{date:n.date||TODAY,title:t.value.trim(),owner:o.value.trim(),body:b.value.replace(/\s+$/,""),createdAt:n.createdAt||now,updatedAt:now});S.notices[nid]=v;write("notices/"+nid,r=>r.set(v));close()},text:"저장"}))])}
+    const nid=id||rid("n_");const now=new Date().toISOString();const v=Object.assign({},n,{date:n.date||TODAY,title:t.value.trim(),owner:o.value.trim(),body:b.value.replace(/\s+$/,""),createdAt:n.createdAt||now,updatedAt:now});S.notices[nid]=v;write("notices/"+nid,r=>r.set(id?Object.assign({},v,{_ch:["date","title","owner","body","updatedAt"]}):v));close()},text:"저장"}))])}
 /* ---------- 반 기록 (출석 후 특이사항) ---------- */
 function hexOf(t){return [...String(t)].map(c=>c.codePointAt(0).toString(16)).join("")}
 function cnId(date,t){return "c_"+date.replace(/-/g,"")+"_"+hexOf(t).slice(0,60)}
@@ -908,7 +912,7 @@ function openEvent(id,date){const e=id?S.events[id]:{title:"",kind:"행사",star
  const s=el("input",{type:"date",value:e.start});const en=el("input",{type:"date",value:e.end||""});const m=el("input",{value:e.memo||"",style:"width:100%"});const err=el("div",{class:"status",style:"color:var(--red)"});
  sheet(id?"일정 고치기":"일정 추가",el("div",null,el("div",{class:"form"},el("label",{text:"일정"}),t,el("label",{text:"구분"}),k,el("label",{text:"날짜"}),s,el("label",{text:"끝나는 날"}),en,el("label",{text:"메모"}),m),err),
   close=>[id?el("button",{class:"btn danger",onclick:()=>{if(!confirm("이 일정을 지울까요?"))return;delete S.events[id];write("events/"+id,r=>r.delete());close()},text:"삭제"}):el("span"),
-   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!t.value.trim()||!s.value){err.textContent="일정 이름과 날짜를 적어 주세요.";return}const d={title:t.value.trim(),kind:k.value,start:s.value,end:en.value&&en.value>s.value?en.value:"",memo:m.value.trim()};const eid=id||rid("e_");S.events[eid]=d;write("events/"+eid,r=>r.set(d));close()},text:"저장"}))])}
+   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!t.value.trim()||!s.value){err.textContent="일정 이름과 날짜를 적어 주세요.";return}const d={title:t.value.trim(),kind:k.value,start:s.value,end:en.value&&en.value>s.value?en.value:"",memo:m.value.trim()};const eid=id||rid("e_");S.events[eid]=d;write("events/"+eid,r=>r.set(id?Object.assign({},d,{_ch:["title","kind","start","end","memo"]}):d));close()},text:"저장"}))])}
 
 /* ---------- SUNDAYS ---------- */
 function sundaysOf(y){const out=[];const d=new Date(y,0,1);d.setDate(d.getDate()+((7-d.getDay())%7));while(d.getFullYear()===y){out.push(ymd(d));d.setDate(d.getDate()+7)}return out}
@@ -962,14 +966,14 @@ function openPicker(d,key){const u=duty(d);const label=key==="prayer"?"대표기
    el("div",{class:"qp-sel",text:pick?"선택: "+pick:"아직 고르지 않았어요"}));
  }
  paint();
- sheet(label+" · "+mdw(d),el("div",null,body,foot),close=>[el("span"),el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{const val=(pick||"").trim();if(val!==cur){const v=Object.assign({date:d},S.sundays[d]||{},{[key]:val});S.sundays[d]=v;write("sundays/"+d,r=>r.set(v))}close()},text:"확인"}))])}
+ sheet(label+" · "+mdw(d),el("div",null,body,foot),close=>[el("span"),el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{const val=(pick||"").trim();if(val!==cur){const v=Object.assign({date:d},S.sundays[d]||{},{[key]:val});S.sundays[d]=v;write("sundays/"+d,r=>r.set(Object.assign({},v,{_ch:["date",key]})))}close()},text:"확인"}))])}
 function openRotation(){const r=rotation();const ta=el("textarea",null);ta.value=r.order.join("\n");const st=el("input",{type:"date",value:r.start});
  sheet("대표기도 · 헌금위원 반 순서",el("div",null,el("div",{class:"muted",style:"font-size:13px;margin-bottom:8px",text:"시작 주일부터 이 순서대로 한 반씩 맡아요. 학생 이름은 그 반 선생님이 정해서 알려 주면 주일 칸에 적어요. 특별한 주일은 그 주일 칸의 '담당'에 교사나 없음을 고르면 순서를 건너뛰지 않고 다음 주로 넘겨요."}),
   el("div",{class:"form"},el("label",{text:"시작 주일"}),st),el("div",{class:"muted",style:"font-size:13px;margin:12px 0 4px",text:"반 순서 (선생님 이름, 한 줄에 한 분)"}),ta),
   close=>[el("span"),el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{S.info=Object.assign({},S.info,{rotation:{start:st.value||ROT_DEFAULT.start,order:lines(ta.value)}});saveInfo();close()},text:"저장"}))])}
 function openSunday(d,full){const s=S.sundays[d]||{};const f={sermon:el("input",{value:s.sermon||"",placeholder:"설교 제목",style:"width:100%"}),passage:el("input",{value:s.passage||"",placeholder:"예: 갈라디아서 4:4-5",style:"width:100%"})};
  sheet("예배 정보 · "+mdw(d),el("div",null,el("div",{class:"form"},el("label",{text:"설교 제목"}),f.sermon,el("label",{text:"본문"}),f.passage)),
-  close=>[el("span"),el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{const v=Object.assign({},S.sundays[d]||{},{date:d,sermon:f.sermon.value.trim(),passage:f.passage.value.trim()});S.sundays[d]=v;write("sundays/"+d,r=>r.set(v));close()},text:"저장"}))])}
+  close=>[el("span"),el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{const v=Object.assign({},S.sundays[d]||{},{date:d,sermon:f.sermon.value.trim(),passage:f.passage.value.trim()});S.sundays[d]=v;write("sundays/"+d,r=>r.set(Object.assign({},v,{_ch:["date","sermon","passage"]})));close()},text:"저장"}))])}
 
 /* ---------- ATTENDANCE ---------- */
 let attTimer=null,attSeq=0;const attLocal={};
@@ -1014,13 +1018,13 @@ root.append(el("p",{class:"muted",style:"font-size:13px",text:"복사한 표를 
 }
 function longWeeks(){const n=Number((S.info||{}).longWeeks);return n>=2?n:4}
 function autoLong(){return active().map(s=>Object.assign({streak:absentStreak(s.id)},s)).filter(s=>s.streak>=longWeeks()).sort((a,b)=>b.streak-a.streak||byGradeName(a,b))}
-function setLong(id){const cur=S.students[id];const v=Object.assign({},cur,{status:"장결",longSince:cur.longSince||TODAY});S.students[id]=v;write("students/"+id,r=>r.set(v));render()}
+function setLong(id){const cur=S.students[id];const v=Object.assign({},cur,{status:"장결",longSince:cur.longSince||TODAY});S.students[id]=v;write("students/"+id,r=>r.set(Object.assign({},v,{_ch:["status","longSince"]})));render()}
 function longBox(){const L=autoLong();const wk=el("select",{style:"padding:3px 6px",onchange:e=>{S.info=Object.assign({},S.info,{longWeeks:Number(e.target.value)});saveInfo();render()}},[2,3,4,5,6,8].map(n=>el("option",{value:n,text:n+"주"})));wk.value=String(longWeeks());
  return el("div",{class:"box",style:"margin-bottom:14px"},el("div",{class:"box-h"},el("b",{text:"장결자 · "+L.length+"명"}),el("span",{class:"muted",style:"font-size:13px"},"연속 결석 ",wk," 이상이면 자동으로 떠요")),
   L.length?el("div",{class:"chips"},L.map(s=>el("button",{class:"chip",onclick:()=>openStudent(s.id),text:s.name+" · "+(s.teacher||"미배정")+" · "+s.streak+"주"}))):el("div",{class:"muted",style:"font-size:14px",text:"없어요."}),
   L.length?el("div",{class:"muted",style:"font-size:13px;margin-top:8px"},"완전 장결자로 옮기는 건 ",el("button",{class:"btn sm ghost",style:"padding:0 2px",onclick:()=>{S.tab="db";render()},text:"재적 DB"})," 탭에서 해요."):null)}
 function lastMemo(s){const c=(s.contacts||[]).slice().sort((a,b)=>a.date.localeCompare(b.date));const x=c[c.length-1];return x?x.memo:""}
-function backToActive(id){const s=S.students[id];if(!confirm(s.name+" 학생을 재적으로 돌릴까요?"))return;const v=Object.assign({},s,{status:"재적",returnedAt:TODAY});S.students[id]=v;write("students/"+id,r=>r.set(v));render()}
+function backToActive(id){const s=S.students[id];if(!confirm(s.name+" 학생을 재적으로 돌릴까요?"))return;const v=Object.assign({},s,{status:"재적",returnedAt:TODAY});S.students[id]=v;write("students/"+id,r=>r.set(Object.assign({},v,{_ch:["status","returnedAt"]})));render()}
 function openLong(id){const s=S.students[id];let contacts=(s.contacts||[]).slice();
  const since=el("input",{type:"date",value:s.longSince||""});const box=el("div");
  const cd=el("input",{type:"date",value:TODAY});const cm=el("input",{placeholder:"예: 전화함, 다음 주 온다고 함",style:"flex:1;min-width:0"});
@@ -1030,7 +1034,7 @@ function openLong(id){const s=S.students[id];let contacts=(s.contacts||[]).slice
  sheet(s.name+" · 장결 관리",el("div",null,el("div",{class:"form"},el("label",{text:"학년 · 반"}),el("div",{text:s.grade+" · "+(s.teacher||"미배정")}),el("label",{text:"장결 시작"}),since),
   el("div",{class:"muted",style:"font-size:13px;margin:14px 0 4px",text:"연락 기록"}),box,el("div",{class:"row",style:"margin:8px 0 0"},cd,cm,el("button",{class:"btn sm",onclick:add,text:"추가"}))),
   close=>[el("button",{class:"btn",onclick:()=>{close();backToActive(id)},text:"재적으로 돌리기"}),
-   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(cm.value.trim())add();const last=contacts.map(c=>c.date).sort().pop()||"";const v=Object.assign({},S.students[id],{longSince:since.value,contacts:contacts,lastContact:last});S.students[id]=v;write("students/"+id,r=>r.set(v));close()},text:"저장"}))])}
+   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(cm.value.trim())add();const last=contacts.map(c=>c.date).sort().pop()||"";const v=Object.assign({},S.students[id],{longSince:since.value,contacts:contacts,lastContact:last});S.students[id]=v;write("students/"+id,r=>r.set(Object.assign({},v,{_ch:["longSince","contacts","lastContact"]})));close()},text:"저장"}))])}
 function copyText(t,m){const done=()=>{m.textContent="복사했어요."};const fb=()=>{const ta=el("textarea",{style:"position:fixed;top:0;left:0;opacity:0"});ta.value=t;document.body.append(ta);ta.select();try{document.execCommand("copy");done()}catch(e){m.textContent="복사하지 못했어요."}ta.remove()};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fb);else fb()}
 
 /* ---------- ROSTER ---------- */
@@ -1140,8 +1144,8 @@ sheet(id?"학생 정보":isReg?d.name+" 재적 등록":"학생 추가",el("div",
    const t=teacher.value==="__new"?tnew.value.trim():teacher.value;
    const data=Object.assign({},d,{name:n,grade:grade.value,teacher:t,status:status.value,birthday:b,birthDate:bDate,gender:gender.value,school:school.value.trim(),baptism:baptism.value.trim(),phone:phone.value.trim(),parentPhone:pphone.value.trim(),family:family.value.trim(),note:note.value.trim(),createdAt:d.createdAt||new Date().toISOString()});delete data._visitor;
    if(data.status==="장결"&&d.status!=="장결"&&!data.longSince)data.longSince=TODAY;if(data.status==="재적"&&d.status==="장결")data.returnedAt=TODAY;
-   const sid=id||rid("s_");S.students[sid]=data;write("students/"+sid,r=>r.set(data));
-   if(prefill&&prefill._visitor){const vid=prefill._visitor;const v=Object.assign({},S.visitors[vid],{registered:sid});S.visitors[vid]=v;write("visitors/"+vid,r=>r.set(v))}
+   const sid=id||rid("s_");S.students[sid]=data;const out=id?Object.assign({},data,{_ch:Object.keys(data).filter(k=>k!=="createdAt"&&JSON.stringify(data[k])!==JSON.stringify(d[k]))}):data;write("students/"+sid,r=>r.set(out));
+   if(prefill&&prefill._visitor){const vid=prefill._visitor;const v=Object.assign({},S.visitors[vid],{registered:sid});S.visitors[vid]=v;write("visitors/"+vid,r=>r.set(Object.assign({},v,{_ch:["registered"]})))}
    close()},text:"저장"}))]);
 }
 
@@ -1158,8 +1162,8 @@ root.append(el("details",{class:"box vadd",open:vOpen},el("summary",{text:"+ 방
 if(vJump){const dd=root.querySelector(".vadd");if(dd){dd.classList.add("flash");setTimeout(()=>{try{dd.scrollIntoView({block:"start",behavior:"smooth"})}catch(_){}},60);setTimeout(()=>dd.classList.remove("flash"),1400)}}
 const V=Object.entries(S.visitors).map(([id,v])=>Object.assign({id},v)).sort((a,b)=>(a.registered?1:0)-(b.registered?1:0)||(b.firstVisit||"").localeCompare(a.firstVisit||""));
 if(!V.length){root.append(el("div",{class:"notice",text:"기록된 방문자가 없어요."}));return}
-const wk=(v,k,i)=>el("button",{class:"wk"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()}},el("small",{text:i+"주차"}),el("span",{text:v[k]?"✓ "+md(v[k]):"–"}));
-const wkT=(v,k)=>el("button",{class:"btn sm"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()},text:v[k]?"✓ "+md(v[k]):"–"});
+const wk=(v,k,i)=>el("button",{class:"wk"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(Object.assign({},nv,{_ch:[k]})));renderVisit()}},el("small",{text:i+"주차"}),el("span",{text:v[k]?"✓ "+md(v[k]):"–"}));
+const wkT=(v,k)=>el("button",{class:"btn sm"+(v[k]?" on":""),disabled:!!v.registered,onclick:()=>{const nv=Object.assign({},S.visitors[v.id]);nv[k]=nv[k]?"":S.attDate;S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(Object.assign({},nv,{_ch:[k]})));renderVisit()},text:v[k]?"✓ "+md(v[k]):"–"});
 const delV=v=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[v.id];write("visitors/"+v.id,r=>r.delete());renderVisit()};
 const wkDone=v=>["w1","w2","w3"].filter(k=>v[k]).length;
 const regV=v=>{if(wkDone(v)<3){alert("3주차까지 새가족 교육을 다 마쳐야 등록할 수 있어요.");return}openStudent(null,{name:v.name,grade:v.grade||"미정",note:"새가족 · 인도자 "+(v.leader||"")+" · 첫 방문 "+(v.firstVisit||""),_visitor:v.id})};
@@ -1169,7 +1173,7 @@ const unregV=v=>{const sid=regSid(v);if(!confirm(v.name+" 등록을 취소할까
  if(sid){const dates=Object.keys(S.att||{}).filter(d=>((S.att[d]||{}).present||[]).includes(sid)).sort();const have=new Set([nv.firstVisit,nv.w1,nv.w2,nv.w3].filter(Boolean));
   dates.forEach(d=>{if(have.has(d))return;const k=["w1","w2","w3"].find(k=>!nv[k]);if(k){nv[k]=d;have.add(d)}});
   delete S.students[sid];write("students/"+sid,r=>r.delete())}
- S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(nv));renderVisit()};
+ S.visitors[v.id]=nv;write("visitors/"+v.id,r=>r.set(Object.assign({},nv,{_ch:["registered","w1","w2","w3"]})));renderVisit()};
 root.append(el("div",{class:"scroll v-table"},el("table",{class:"tbl"},el("tr",null,["이름","학년","처음 온 날","인도자","1주차","2주차","3주차",""].map(h=>el("th",{text:h}))),
  V.map(v=>el("tr",{style:v.registered?"opacity:.55":""},
   el("td",null,el("button",{class:"btn sm ghost",style:"font-weight:600;color:var(--text);padding:0",title:"눌러서 고치기",onclick:()=>openVisitor(v.id),text:v.name})),
@@ -1197,14 +1201,14 @@ function openVisitor(id){const v=S.visitors[id];
  const fv=el("input",{type:"date",value:v.firstVisit||""});const ld=el("input",{value:v.leader||""});const nt=el("input",{value:v.note||"",placeholder:"메모",style:"width:100%"});const err=el("div",{class:"status",style:"color:var(--red)"});
  sheet("방문자 정보",el("div",null,el("div",{class:"form"},el("label",{text:"이름"}),n,el("label",{text:"학년"}),g,el("label",{text:"첫 방문"}),fv,el("label",{text:"인도자"}),ld,el("label",{text:"메모"}),nt),err),
   close=>[el("button",{class:"btn danger",onclick:()=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[id];write("visitors/"+id,r=>r.delete());close()},text:"삭제"}),
-   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!n.value.trim()){err.textContent="이름을 입력해 주세요.";return}const nv=Object.assign({},S.visitors[id],{name:n.value.trim(),grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),note:nt.value.trim()});S.visitors[id]=nv;write("visitors/"+id,r=>r.set(nv));close()},text:"저장"}))])}
+   el("div",{class:"row",style:"margin:0"},el("button",{class:"btn",onclick:close,text:"취소"}),el("button",{class:"btn primary",onclick:()=>{if(!n.value.trim()){err.textContent="이름을 입력해 주세요.";return}const nv=Object.assign({},S.visitors[id],{name:n.value.trim(),grade:g.value,firstVisit:fv.value,leader:ld.value.trim(),note:nt.value.trim()});S.visitors[id]=nv;write("visitors/"+id,r=>r.set(Object.assign({},nv,{_ch:["name","grade","firstVisit","leader","note"]})));close()},text:"저장"}))])}
 
 /* ---------- BOOT (구글 시트 저장, GitHub 화면) ---------- */
 const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트에서 불러오는 데 시간이 걸리고 있어요. 30초가 지나도 이대로면 페이지를 새로 열어 주세요."},12000);
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222023407";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222025848";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
@@ -1248,16 +1252,18 @@ function logAtt(date,add,rem,studs){try{const nm=id=>((studs||{})[id]||{}).name|
  logPush({"시간":nowStr(),"구분":"출석","대상":date+" · "+cls.join(", ")+" 반","동작":rem.length&&!add.length?"취소":(add.length&&!rem.length?"출석":"출석·취소"),"내용":parts.join(" / "),"기기":devId()})}catch(e){console.warn(e)}}
 function logPush(e){logQ.push(e);clearTimeout(logT);logT=setTimeout(flushLog,1500)}
 async function flushLog(){if(logBusy||!logQ.length)return;logBusy=true;try{while(logQ.length){const e=logQ[0];const id="L"+e["시간"].replace(/\D/g,"")+"_"+Math.random().toString(36).slice(2,6);
-  try{const r=JSON.parse(await call("setDoc","log",id,JSON.stringify(e)));if(setStampFn)setStampFn(r.stamp);logQ.shift()}
+  try{const r=JSON.parse(await call("setDoc","log",id,JSON.stringify(e)));logQ.shift()}
   catch(err){if(isPassErr(err)){logQ=[];break}clearTimeout(logT);logT=setTimeout(flushLog,8000);break}}}finally{logBusy=false}}
 function makeDb(){
  const cache={};COLS.forEach(c=>cache[c]={});
  const subs={};let stamp="",uiTag=null;
- const snap=c=>({docs:Object.keys(cache[c]).map(id=>({id,data:()=>JSON.parse(JSON.stringify(cache[c][id]))}))});
+ const pend={};COLS.forEach(c=>pend[c]={});
+ const view=c=>{const o=Object.assign({},cache[c]);Object.keys(pend[c]).forEach(id=>{const p=pend[c][id];if(p.del)delete o[id];else o[id]=p.data});return o};
+ const snap=c=>{const o=view(c);return{docs:Object.keys(o).map(id=>({id,data:()=>JSON.parse(JSON.stringify(o[id]))}))}};
  const emit=c=>(subs[c]||[]).forEach(f=>f(snap(c)));
  function apply(data,force){COLS.forEach(c=>{const nv=data[c]||{};if(force||JSON.stringify(nv)!==JSON.stringify(cache[c])){cache[c]=nv;emit(c)}})}
  function seeUi(t){checkVer()}
- async function reload(force){const r=JSON.parse(await call("loadAll",JSON.stringify(COLS)));stamp=r.stamp;seeUi(r.ui||"");const nv=r.ver||1;const vch=nv!==S.srvVer;S.srvVer=nv;apply(r.data,force||vch);writeCache(r.stamp,r.data,nv)}
+ async function reload(force){const r=JSON.parse(await call("loadAll",JSON.stringify(COLS)));seeUi(r.ui||"");const nv=r.ver||1;const vch=nv!==S.srvVer;S.srvVer=nv;apply(r.data,force||vch);writeCache(r.stamp,r.data,nv)}
  let busy=false;
  async function poll(full){if(busy||document.hidden)return;busy=true;try{if(full)await reload(false);else{const s=JSON.parse(await call("getStamp"));seeUi(s.ui||"");if(s.stamp!==stamp)await reload(false)}}catch(e){if(isPassErr(e))location.reload();else console.warn(e)}finally{busy=false}}
  setStampFn=v=>{stamp=v};
@@ -1268,11 +1274,30 @@ function makeDb(){
     if(c==="attendance"){let add,rem;if(Array.isArray(d._add)||Array.isArray(d._rem)){add=(d._add||[]).slice();rem=(d._rem||[]).slice()}
      else{const before=new Set((cache.attendance[id]||{}).present||[]);const after=new Set(d.present||[]);add=[...after].filter(x=>!before.has(x));rem=[...before].filter(x=>!after.has(x))}
      if(!add.length&&!rem.length)return;
-     const r=JSON.parse(await call("patchAttendance",id,JSON.stringify(add),JSON.stringify(rem)));stamp=r.stamp;cache.attendance[id]=r.doc;emit("attendance");logAtt(id,add,rem,cache.students);return}
-    const before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;let data=stripMeta(d);
-    if(Array.isArray(d._ch)&&before){data=Object.assign({},before);d._ch.forEach(k=>{if(k in d)data[k]=d[k];else delete data[k]})}
-    const r=JSON.parse(await call("setDoc",c,id,JSON.stringify(data)));stamp=r.stamp;cache[c][id]=JSON.parse(JSON.stringify(data));emit(c);logChange(c,id,before,data)},
-   delete:async()=>{const before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;const r=JSON.parse(await call("deleteDoc",c,id));stamp=r.stamp;delete cache[c][id];emit(c);if(before)logChange(c,id,before,null)}}},
+     const r=JSON.parse(await call("patchAttendance",id,JSON.stringify(add),JSON.stringify(rem)));cache.attendance[id]=r.doc;emit("attendance");logAtt(id,add,rem,cache.students);return}
+    const mine=stripMeta(d);const tok={data:mine};pend[c][id]=tok;
+    try{let before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;let data=mine;
+     if(Array.isArray(d._ch)||d._sub||d._list){
+      const fresh=async()=>{try{const fr=JSON.parse(await call("loadAll",JSON.stringify([c])));const o=(fr.data||{})[c]||{};cache[c]=o;return o[id]?JSON.parse(JSON.stringify(o[id])):null}catch(e){console.warn(e);return cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null}};
+      const mergeOn=base=>{if(!base)return JSON.parse(JSON.stringify(mine));const o=JSON.parse(JSON.stringify(base));(d._ch||[]).forEach(k=>{if(d[k]!==undefined)o[k]=d[k];else delete o[k]});
+       if(d._sub)Object.keys(d._sub).forEach(f=>{const cur=Object.assign({},o[f]&&typeof o[f]==="object"?o[f]:{});const sub=d._sub[f]||{};Object.keys(sub).forEach(k=>{if(sub[k]==null)delete cur[k];else cur[k]=sub[k]});o[f]=cur});
+       if(d._list)Object.keys(d._list).forEach(f=>{const op=d._list[f];let L=Array.isArray(o[f])?o[f].slice():[];L=L.filter(x=>op.del.indexOf(x.t)<0).map(x=>{const dn=op.done.find(y=>y[0]===x.t);return dn?Object.assign({},x,{done:dn[1]}):x});op.add.forEach(a=>{if(!L.some(x=>x.t===a.t))L.push(a)});o[f]=L});return o};
+      const J=x=>JSON.stringify(x==null?"":x);
+      const mineHold=(now,base)=>{if(!now)return false;let ok=true;(d._ch||[]).forEach(k=>{if(J(now[k])!==J(d[k])&&J(now[k])===J(base&&base[k]))ok=false});
+       if(d._sub)Object.keys(d._sub).forEach(f=>{const sub=d._sub[f]||{};Object.keys(sub).forEach(k=>{const nv=(now[f]||{})[k],bv=((base||{})[f]||{})[k];if(J(nv)!==J(sub[k])&&J(nv)===J(bv))ok=false})});
+       if(d._list)Object.keys(d._list).forEach(f=>{const op=d._list[f];const L=Array.isArray(now[f])?now[f]:[];const B=Array.isArray((base||{})[f])?base[f]:[];if(op.add.some(a=>!L.some(x=>x.t===a.t))||op.del.some(t=>L.some(x=>x.t===t)))ok=false;op.done.forEach(([t,v])=>{const x=L.find(y=>y.t===t),y=B.find(z=>z.t===t);if(x&&!!x.done!==v&&(!y||!!y.done===!!x.done))ok=false})});return ok};
+      const first=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;data=mergeOn(first);
+      await call("setDoc",c,id,JSON.stringify(data));cache[c][id]=JSON.parse(JSON.stringify(data));
+      (async()=>{let base=first,cur=data;try{for(let attempt=0;attempt<5;attempt++){if(attempt>0){base=await fresh();cur=mergeOn(base);await call("setDoc",c,id,JSON.stringify(cur));cache[c][id]=JSON.parse(JSON.stringify(cur))}
+        let held=true;for(const wait of [900,2600]){await new Promise(res=>setTimeout(res,wait+Math.floor(Math.random()*500)));const now=await fresh();if(!mineHold(now,base)){held=false;break}if(now)cur=now}
+        if(held)break}}catch(e){console.warn(e)}
+       if(pend[c][id]===tok)delete pend[c][id];emit(c);logChange(c,id,first,cur)})();
+      return}
+     const r=JSON.parse(await call("setDoc",c,id,JSON.stringify(data)));cache[c][id]=JSON.parse(JSON.stringify(data));if(pend[c][id]===tok)delete pend[c][id];emit(c);logChange(c,id,before,data)}
+    catch(e){if(pend[c][id]===tok)delete pend[c][id];emit(c);throw e}},
+   delete:async()=>{const before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;const tok={del:true};pend[c][id]=tok;
+    try{const r=JSON.parse(await call("deleteDoc",c,id));delete cache[c][id];if(pend[c][id]===tok)delete pend[c][id];emit(c);if(before)logChange(c,id,before,null)}
+    catch(e){if(pend[c][id]===tok)delete pend[c][id];emit(c);throw e}}}},
   prime:data=>{apply(data,true)},
   start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(document.hidden){if(attHasUnsent())flushAtt();flushLog()}else poll(false)})}
  };
@@ -1282,7 +1307,7 @@ function hook(db){
  S.db=db;
  const key={students:"students",visitors:"visitors",attendance:"att",events:"events",sundays:"sundays",attconfirm:"attconf",notices:"notices",classnotes:"cnotes"};
  COLS.forEach(c=>{db.collection(c).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});
-   if(c==="info"){S.info=o.main?JSON.parse(JSON.stringify(o.main)):(S.info||{})}else if(c==="attendance"){S.loaded[c]=true;if(onAttSnap(o))return}else S[key[c]]=o;
+   if(c==="info"){if(S.loaded[c]&&o.main&&JSON.stringify(S.info)===JSON.stringify(o.main)){S.infoSrv=JSON.parse(JSON.stringify(o.main));return}S.info=o.main?JSON.parse(JSON.stringify(o.main)):(S.info||{});S.infoSrv=o.main?JSON.parse(JSON.stringify(o.main)):{}}else if(c==="attendance"){S.loaded[c]=true;if(onAttSnap(o))return}else{if(S.loaded[c]&&JSON.stringify(S[key[c]])===JSON.stringify(o))return;S[key[c]]=o}
    S.loaded[c]=true;if(ready())clearTimeout(bootTimer);
    const ae=document.activeElement;if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&ae.type!=="checkbox")))return;softRender()},
   e=>{console.error(e);S.loaded[c]=true;render()})})}
