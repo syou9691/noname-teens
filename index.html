@@ -604,6 +604,13 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .ucount{position:absolute;top:-7px;right:-7px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;background:#e07a00;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--bg)}
 .narrow-only{display:none}
 @media (max-width:480px){.wide-only{display:none}.narrow-only{display:inline}#tab-att .group-h>b{font-size:16px}#tab-att .group-h>span{gap:5px;font-size:12px}#tab-att .group-h .btn.sm{padding-left:9px;padding-right:9px}}
+/* 홈 예배 정보: 두 주를 한 칸에 */
+.hw-weeks{display:grid;gap:10px}
+@media (min-width:640px){.hw-weeks{grid-template-columns:1fr 1fr}}
+.hw-l{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.hw-l b{font-size:13px;font-weight:800;color:var(--accent)}
+.hw-l span{font-size:13px;color:var(--muted)}
+.hw-week .hw-t{font-size:17px}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -765,18 +772,16 @@ const wrap=el("div",{class:"home2"});root.append(wrap);
    el("div",{class:"hbar"},el("i",{style:"width:"+(allT.length?Math.round(done.length/allT.length*100):0)+"%"}))),
   el("div",{class:"tgrid"},allT.map(t=>el("button",{type:"button",class:"tbtn"+(cfm[t]?" done":""),title:t+(cfm[t]?" · 출석 완료 "+tm(cfm[t].at):" · 아직"),onclick:()=>{S.attDate=cd;S.attFocus=t;goTab("att")}},el("b",{text:t}),cfm[t]?el("small",null,el("span",{class:"ck",text:"✓"}),el("span",{class:"tm",text:" "+tm(cfm[t].at)})):el("small",null,el("span",{class:"tm",text:"아직"})))),el("button",{type:"button",class:"tbtn vis"+(nv?" has":""),title:"이번 주일 방문자 기록하기",onclick:()=>{S.attDate=cd;S.visitOpen=true;goTab("visit")}},el("b",{text:"방문자"}),el("small",null,el("span",{class:"vn",text:nv+"명"}))))))}
 const ns=nextSunday();const n2=addDays(ns,7);
-// ② 이번 주 예배
-{const sd=S.sundays[ns]||{};const u=duty(ns);const who=u.teacher?(u.teacher==="교사"||u.teacher==="없음"?u.teacher:u.teacher+" 반"):"–";
- wrap.append(sec("이번 주 예배",KD(ns)+" 주일",()=>goTab("sun"),
-  el("div",{class:"hcard"},el("div",{class:"hw-t",text:sd.sermon||"설교 정보가 아직 없어요"}),sd.passage?el("div",{class:"hw-p",text:sd.passage}):null,el("div",{class:"hdiv"}),
-   el("div",{class:"hcells"},el("div",null,el("small",{text:"대표기도"}),el("span",{text:u.prayer||"미정"})),el("div",null,el("small",{text:"헌금위원"}),el("span",{text:u.offering||"미정"})),el("div",null,el("small",{text:"담당"}),el("span",{text:who}))))))}
-// ③ 다음 주 예배
-{const u=duty(n2);const sd=S.sundays[n2]||{};const need=u.teacher&&u.teacher!=="없음"&&(!u.prayer||!u.offering);const who=u.teacher&&u.teacher!=="없음"?(u.teacher==="교사"?"교사":u.teacher+" 반"):"";
- const goSun=()=>{S.sunView="next";S.sunFocus={date:n2,key:!u.prayer?"prayer":(!u.offering?"offering":"prayer")};goTab("sun")};
- wrap.append(sec("다음 주 예배",KD(n2)+" 주일"+(who?" · "+who+" 차례":""),goSun,
-  el("button",{type:"button",class:"hcard hcard-btn",onclick:goSun},sd.sermon?el("div",{class:"hw-t",text:sd.sermon}):null,sd.passage?el("div",{class:"hw-p",text:sd.passage}):null,sd.sermon||sd.passage?el("div",{class:"hdiv"}):null,
-   need?el("div",{class:"hwarn"},(u.teacher==="교사"?"선생님들":u.teacher+" 선생님")+", "+[!u.prayer?"대표기도":null,!u.offering?"헌금위원":null].filter(Boolean).join("·")+" 이름을 적어 주세요",el("span",{class:"hgo",text:" 적으러 가기 ›"})):null,
-   el("div",{class:"hcells"},el("div",null,el("small",{text:"대표기도"}),el("span",{text:u.prayer||"아직"})),el("div",null,el("small",{text:"헌금위원"}),el("span",{text:u.offering||"아직"})),el("div",null,el("small",{text:"담당"}),el("span",{text:who||"–"}))))))}
+// ② 예배 정보 (이번 주 + 다음 주)
+{const wk=(d,label)=>{const u=duty(d);const sd=S.sundays[d]||{};const real=u.teacher&&u.teacher!=="없음";const need=real&&(!u.prayer||!u.offering);
+  const who=real?(u.teacher==="교사"?"교사":u.teacher+" 반"):"–";
+  const go=()=>{S.sunView="next";S.sunFocus={date:d,key:!u.prayer?"prayer":(!u.offering?"offering":"prayer")};goTab("sun")};
+  return el("button",{type:"button",class:"hcard hcard-btn hw-week",onclick:go},
+   el("div",{class:"hw-l"},el("b",{text:label}),el("span",{text:KD(d)+" 주일"})),
+   sd.sermon?el("div",{class:"hw-t",text:sd.sermon}):null,sd.passage?el("div",{class:"hw-p",text:sd.passage}):null,sd.sermon||sd.passage?el("div",{class:"hdiv"}):null,
+   need?el("div",{class:"hwarn"},(u.teacher==="교사"?"선생님들":u.teacher+" 선생님")+", "+[!u.prayer?"대표기도":null,!u.offering?"헌금위원":null].filter(Boolean).join("·")+(!u.offering?"을":"를")+" 적어 주세요",el("span",{class:"hgo",text:" 적으러 가기 ›"})):null,
+   el("div",{class:"hcells"},el("div",null,el("small",{text:"대표기도"}),el("span",{text:u.prayer||"미정"})),el("div",null,el("small",{text:"헌금위원"}),el("span",{text:u.offering||"미정"})),el("div",null,el("small",{text:"담당"}),el("span",{text:who}))))};
+ wrap.append(sec("예배 정보","이번 주와 다음 주",()=>goTab("sun"),el("div",{class:"hw-weeks"},wk(ns,"이번 주"),wk(n2,"다음 주"))))}
 // ④ 다가오는 일정
 const yr=Number(TODAY.slice(0,4));const horizon=addDays(TODAY,45);
 const up=eventsList().filter(e=>(e.end||e.start)>=TODAY&&e.start<=horizon).concat(birthdaysIn(yr),birthdaysIn(yr+1)).filter(e=>e.start>=TODAY&&e.start<=addDays(TODAY,14)||(!e.virtual&&(e.end||e.start)>=TODAY&&e.start<=horizon)).sort((a,b)=>a.start.localeCompare(b.start));
@@ -1233,7 +1238,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222043018";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222043350";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
