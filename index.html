@@ -615,6 +615,7 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .dragzone{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .dragzone.dragging{touch-action:none}
 .dragzone.dragging .chip{transition:none}
+.chip.insel{outline:2px dashed var(--accent);outline-offset:1px}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -1025,7 +1026,7 @@ const root=$("tab-att");root.replaceChildren();
 const date=S.attDate;const act=active();
 const cnt=el("span",{class:"tag green"});
 root.append(el("div",{class:"row"},el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,-7);renderAtt()},text:"‹ 지난주"}),el("input",{type:"date",value:date,onchange:e=>{if(e.target.value){S.attDate=e.target.value;renderAtt()}}}),el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,7);renderAtt()},text:"다음주 ›"}),cnt));
-root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 누르거나 옆으로 끌어서 여러 명을 한 번에 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
+root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 누르거나, 끌어서 네모로 여러 명을 한 번에 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
 if(canStore())root.append(el("div",{class:"row",style:"margin:-4px 0 12px"},el("button",{class:"btn sm",onclick:()=>dayNotes(date),text:"이 주일 반 기록 모아 보기"})));
 const gw=el("div",{class:"att-groups"});root.append(gw);
 let chipEls=[],grpEls=[];
@@ -1034,19 +1035,26 @@ function paint(){const pp=present(date);cnt.textContent="출석 "+act.filter(s=>
  grpEls.forEach(([g,n,t,bd,sb])=>{n.textContent=g.filter(s=>pp.has(s.id)).length+" / "+g.length+" ";const k=classOps(date,t).length;if(bd){bd.textContent=String(k);bd.classList.toggle("hidden",!k)}if(sb)sb.classList.toggle("need",!!k);const gEl=bd&&bd.closest(".group");if(gEl)gEl.classList.toggle("dirty",!!k)})}
 S.attPaint=paint;S.attPaintDate=date;
 let dragSkipUntil=0;
-function dragSel(box){let st=null,target=null,seen=null,dragging=false,x0=0,y0=0,holdT=null,pid=null;
+function dragSel(box){let st=null,dragging=false,x0=0,y0=0,holdT=null,pid=null,cells=[],rc=[],orig=null,target=null,last=null,lastN=-1;
  const chipAt=(x,y)=>{const e=document.elementFromPoint(x,y);const c=e&&e.closest&&e.closest(".chip");return c&&box.contains(c)&&!c.disabled?c:null};
- const flip=c=>{if(!c||seen.has(c.dataset.id))return;seen.add(c.dataset.id);const s2=present(date);if(target)s2.add(c.dataset.id);else s2.delete(c.dataset.id);saveAtt(date,s2);paint();c.classList.remove("pop");void c.offsetWidth;c.classList.add("pop");try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}};
- const begin=()=>{if(dragging||!st)return;dragging=true;box.classList.add("dragging");seen=new Set();target=!present(date).has(st.dataset.id);flip(st)};
- const end=()=>{clearTimeout(holdT);if(dragging){dragSkipUntil=Date.now()+400;box.classList.remove("dragging")}dragging=false;st=null;pid=null};
+ const layout=()=>{cells=[...box.querySelectorAll(".chip")];const R=cells.map(c=>c.getBoundingClientRect());const flat=R.every(r=>r.top===R[0].top&&r.left===R[0].left);
+  if(flat){rc=cells.map((c,i)=>[Math.floor(i/4),i%4]);return}
+  const tops=[...new Set(R.map(r=>Math.round(r.top)))].sort((a,b)=>a-b),lefts=[...new Set(R.map(r=>Math.round(r.left)))].sort((a,b)=>a-b);
+  const near=(L,v)=>L.reduce((bi,x,i)=>Math.abs(x-v)<Math.abs(L[bi]-v)?i:bi,0);rc=R.map(r=>[near(tops,Math.round(r.top)),near(lefts,Math.round(r.left))])};
+ const apply=c=>{if(!c)c=last;if(!c)return;last=c;const i0=cells.indexOf(st),i1=cells.indexOf(c);if(i0<0||i1<0)return;
+  const r0=Math.min(rc[i0][0],rc[i1][0]),r1=Math.max(rc[i0][0],rc[i1][0]),c0=Math.min(rc[i0][1],rc[i1][1]),c1=Math.max(rc[i0][1],rc[i1][1]);
+  const s2=present(date);let n=0;cells.forEach((el2,i)=>{const id=el2.dataset.id;const inb=rc[i][0]>=r0&&rc[i][0]<=r1&&rc[i][1]>=c0&&rc[i][1]<=c1;el2.classList.toggle("insel",inb);
+   const want=inb?target:orig.get(id);if(inb)n++;if(want)s2.add(id);else s2.delete(id)});
+  saveAtt(date,s2);paint();if(n!==lastN){lastN=n;try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}}};
+ const begin=()=>{if(dragging||!st)return;dragging=true;box.classList.add("dragging");layout();const pp=present(date);orig=new Map(cells.map(c=>[c.dataset.id,pp.has(c.dataset.id)]));target=!orig.get(st.dataset.id);last=st;lastN=-1;apply(st)};
+ const end=()=>{clearTimeout(holdT);if(dragging){dragSkipUntil=Date.now()+400;box.classList.remove("dragging");cells.forEach(c=>c.classList.remove("insel"))}dragging=false;st=null;pid=null};
  box.addEventListener("pointerdown",e=>{if(e.button>0)return;const c=e.target.closest&&e.target.closest(".chip");if(!c||c.disabled)return;st=c;pid=e.pointerId;x0=e.clientX;y0=e.clientY;dragging=false;clearTimeout(holdT);
   if(e.pointerType!=="mouse")holdT=setTimeout(begin,320)});
  box.addEventListener("pointermove",e=>{if(!st||e.pointerId!==pid)return;const dx=e.clientX-x0,dy=e.clientY-y0;
   if(!dragging){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy))begin();else if(e.pointerType==="mouse"&&Math.hypot(dx,dy)>6)begin();else if(Math.abs(dy)>10){clearTimeout(holdT);st=null;return}}
-  if(dragging)flip(chipAt(e.clientX,e.clientY))});
- box.addEventListener("touchmove",e=>{if(dragging){e.preventDefault();const t=e.touches[0];if(t)flip(chipAt(t.clientX,t.clientY))}},{passive:false});
+  if(dragging)apply(chipAt(e.clientX,e.clientY))});
+ box.addEventListener("touchmove",e=>{if(dragging){e.preventDefault();const t=e.touches[0];if(t)apply(chipAt(t.clientX,t.clientY))}},{passive:false});
  ["pointerup","pointercancel","touchend"].forEach(n=>box.addEventListener(n,e=>{if(n==="pointercancel"&&dragging)return;end()}));
- box.addEventListener("lostpointercapture",()=>{});
  box.addEventListener("contextmenu",e=>{if(dragging||st)e.preventDefault()})}
 function groups(){const pp=present(date);gw.replaceChildren();chipEls=[];grpEls=[];
  const G={};act.forEach(s=>{const t=s.teacher||"미배정";(G[t]=G[t]||[]).push(s)});
@@ -1257,7 +1265,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222065711";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222070213";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
