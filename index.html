@@ -654,7 +654,9 @@ function dutyCell(d,key){const u=duty(d);if(u[key])return el("span",{text:u[key]
 function classCell(d){const u=duty(d);return u.teacher?el("span",{class:"tag"+(u.fixed?"":" k-교사"),text:u.teacher==="교사"||u.teacher==="없음"?u.teacher:u.teacher+" 반"}):el("span",{class:"muted",text:"–"})}
 const chains={};
 function setState(t){const e=$("saveState");if(!e)return;e.textContent=t;e.classList.toggle("ok",t==="저장됨");e.classList.toggle("show",!!t);clearTimeout(setState.h);if(t==="저장됨")setState.h=setTimeout(()=>e.classList.remove("show"),1400)}
-function write(path,fn){chains[path]=(chains[path]||Promise.resolve()).then(()=>fn(S.db.doc(path))).then(()=>{setState("저장됨");return true}).catch(e=>{setState("저장하지 못했어요. 다시 시도해 주세요.");console.error(e);return false});setState("저장 중…");return chains[path]}
+function stripMeta(d){const o=Object.assign({},d);Object.keys(o).forEach(k=>{if(k[0]==="_")delete o[k]});return o}
+function refFor(path){const r=S.db.doc(path);return S.db.acceptsMeta?r:{set:d=>r.set(stripMeta(d)),delete:()=>r.delete()}}
+function write(path,fn){chains[path]=(chains[path]||Promise.resolve()).then(()=>fn(refFor(path))).then(()=>{setState("저장됨");return true}).catch(e=>{setState("저장하지 못했어요. 다시 시도해 주세요.");console.error(e);return false});setState("저장 중…");return chains[path]}
 function saveInfo(){const d=JSON.parse(JSON.stringify(S.info||{}));write("info/main",ref=>ref.set(d))}
 
 function goTab(t){if(S.tab==="db"&&t!=="db")dbLeaveOk();const changed=S.tab!==t;S.tab=t;render();if(changed&&t!=="cal")try{window.scrollTo(0,0)}catch(e){}}
@@ -691,6 +693,8 @@ function moveInd(anim){const n=document.getElementById("tabs");if(!n)return;let 
 document.addEventListener("touchstart",()=>{},{passive:true});
 window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveInd(false));
 function ready(){return COLS.every(c=>S.loaded[c])}
+let lastTouch=0;document.addEventListener("pointerdown",()=>{lastTouch=Date.now()},true);document.addEventListener("keydown",()=>{lastTouch=Date.now()},true);
+let softT=null;function softRender(){clearTimeout(softT);const w=2200-(Date.now()-lastTouch);if(w>0){softT=setTimeout(softRender,Math.min(w+150,2400));return}render()}
 function render(){if(!ready())return;if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
 
 function sheet(title,body,actions){const sh=el("div",{class:"sheet",onclick:e=>{if(e.target===sh)close()}});function close(){sh.remove();sheetGone();render()}
@@ -970,12 +974,16 @@ function openSunday(d,full){const s=S.sundays[d]||{};const f={sermon:el("input",
 /* ---------- ATTENDANCE ---------- */
 let attTimer=null,attSeq=0;const attLocal={};
 /* 출석: 누른 상태를 바로 화면에 보여 주고, 저장은 뒤에서 모아서 보내요. 저장이 끝나기 전에 들어온 새로고침은 누른 상태를 덮지 않아요. */
-function saveAtt(date,set){S.att[date]=Object.assign({},S.att[date]||{},{date,present:[...set]});attLocal[date]={set:new Set(set),seq:++attSeq,sent:0};clearTimeout(attTimer);setState("저장 대기…");attTimer=setTimeout(flushAtt,600)}
-function attHasUnsent(){return Object.keys(attLocal).some(d=>attLocal[d].sent!==attLocal[d].seq)}
-function flushAtt(){clearTimeout(attTimer);Object.keys(attLocal).forEach(date=>{const L=attLocal[date];if(L.sent===L.seq)return;const seq=L.seq;L.sent=seq;const present=[...L.set];
- Promise.resolve(write("attendance/"+date,ref=>ref.set({date,present,updatedAt:new Date().toISOString()}))).then(ok=>{const cur=attLocal[date];if(!cur||cur.seq!==seq)return;
-  if(ok)delete attLocal[date];else{cur.sent=0;setState("저장하지 못했어요. 잠시 후 다시 보낼게요.");clearTimeout(attTimer);attTimer=setTimeout(flushAtt,4000)}})})}
-function mergeAtt(o){Object.keys(attLocal).forEach(d=>{o[d]=Object.assign({},o[d]||{},{date:d,present:[...attLocal[d].set]})});return o}
+function saveAtt(date,set){const prev=new Set((S.att[date]&&S.att[date].present)||[]);const L=attLocal[date]||(attLocal[date]={ops:new Map(),seq:0,sent:0});
+ set.forEach(id=>{if(!prev.has(id))L.ops.set(id,true)});prev.forEach(id=>{if(!set.has(id))L.ops.set(id,false)});
+ L.seq=++attSeq;S.att[date]=Object.assign({},S.att[date]||{},{date,present:[...set]});clearTimeout(attTimer);setState("저장 대기…");attTimer=setTimeout(flushAtt,600)}
+function attHasUnsent(){return Object.keys(attLocal).some(d=>attLocal[d].ops.size&&attLocal[d].sent!==attLocal[d].seq)}
+function flushAtt(){clearTimeout(attTimer);Object.keys(attLocal).forEach(date=>{const L=attLocal[date];if(!L.ops.size){delete attLocal[date];return}if(L.sent===L.seq)return;const seq=L.seq;L.sent=seq;
+ const snap=new Map(L.ops);const add=[],rem=[];snap.forEach((v,id)=>(v?add:rem).push(id));const present=(S.att[date]&&S.att[date].present)||[];
+ Promise.resolve(write("attendance/"+date,ref=>ref.set({date,present:present.slice(),updatedAt:new Date().toISOString(),_add:add,_rem:rem}))).then(ok=>{const cur=attLocal[date];if(!cur)return;
+  if(ok){snap.forEach((v,id)=>{if(cur.ops.get(id)===v)cur.ops.delete(id)});if(!cur.ops.size&&cur.seq===seq)delete attLocal[date]}
+  else{if(cur.sent===seq)cur.sent=0;setState("저장하지 못했어요. 잠시 후 다시 보낼게요.");clearTimeout(attTimer);attTimer=setTimeout(flushAtt,4000)}})})}
+function mergeAtt(o){Object.keys(attLocal).forEach(d=>{const L=attLocal[d];if(!L.ops.size)return;const st=new Set((o[d]&&o[d].present)||[]);L.ops.forEach((v,id)=>v?st.add(id):st.delete(id));o[d]=Object.assign({},o[d]||{},{date:d,present:[...st]})});return o}
 function onAttSnap(o){S.att=mergeAtt(o);if(S.tab==="att"&&S.attPaint&&S.attPaintDate===S.attDate&&ready()&&!document.querySelector(".sheet")){S.attPaint();return true}return false}
 function renderAtt(){
 const root=$("tab-att");root.replaceChildren();
@@ -1043,10 +1051,10 @@ const DBCOLS=[["name","이름",70],["teacher","교사",76],["grade","반",66],["
 S.dbStatus="재적";
 S.dbPending=S.dbPending||{};
 function dbPendCount(){return Object.values(S.dbPending).reduce((n,o)=>n+Object.keys(o).length,0)}
-function dbApply(id,ch){const cur=S.students[id];if(!cur)return;const v=Object.assign({},cur,ch);
+function dbApply(id,ch){const cur=S.students[id];if(!cur)return;const v=Object.assign({},cur,ch);v._ch=Object.keys(ch);
  if(ch.birthDate!==undefined){const m=String(ch.birthDate).match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})$/);if(m){v.birthDate=m[1]+"-"+pad(+m[2])+"-"+pad(+m[3]);v.birthday=pad(+m[2])+"-"+pad(+m[3])}}
  if(ch.status==="장결"&&cur.status!=="장결"&&!v.longSince)v.longSince=TODAY;
- S.students[id]=v;write("students/"+id,r=>r.set(v))}
+ if(v.birthday!==cur.birthday&&v._ch.indexOf("birthday")<0)v._ch.push("birthday");if(v.longSince!==cur.longSince&&v._ch.indexOf("longSince")<0)v._ch.push("longSince");const sv=stripMeta(v);S.students[id]=sv;write("students/"+id,r=>r.set(v))}
 function dbSaveAll(){const P=S.dbPending;S.dbPending={};Object.keys(P).forEach(id=>dbApply(id,P[id]));render()}
 function dbDiscard(){S.dbPending={};render()}
 function dbLeaveOk(){if(dbPendCount())setState("재적 DB에 저장 안 된 변경 "+dbPendCount()+"개가 있어요. 재적 DB 탭에서 저장을 눌러 주세요.");return true}
@@ -1196,7 +1204,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261220070721";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222023407";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
@@ -1223,6 +1231,25 @@ function askPass(wrong){clearTimeout(bootTimer);const b=$("boot");b.classList.re
 
 function showUpdate(){if(document.getElementById("uiUpdate"))return;const u=location.href.split("#")[0];
  document.body.append(el("div",{id:"uiUpdate",style:"position:fixed;left:12px;right:12px;bottom:12px;z-index:20;background:var(--accent);color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px"},el("span",{text:"화면이 새로 바뀌었어요."}),u?el("a",{href:u,target:"_self",style:"color:#fff;font-weight:700;text-decoration:none",text:"새로 열기"}):el("span",{text:"페이지를 새로 열어 주세요."})))}
+/* ---------- 변경 기록 (시트의 log 탭) ---------- */
+const LOG_KO={students:"재적",visitors:"방문자",attendance:"출석",events:"일정",sundays:"예배",notices:"공지",classnotes:"반 기록",attconfirm:"출석 완료",info:"부서 정보"};
+const LOG_F={name:"이름",teacher:"교사",grade:"학년",status:"상태",gender:"성별",birthDate:"생년월일",birthday:"생일",school:"학교",baptism:"세례",phone:"연락처",parentPhone:"학부모 연락처",family:"가족 관계",note:"비고",longSince:"장결 시작",lastContact:"마지막 연락",contacts:"연락 기록",firstVisit:"처음 온 날",leader:"인도자",w1:"1주차",w2:"2주차",w3:"3주차",registered:"등록",title:"제목",kind:"구분",start:"날짜",end:"끝",memo:"메모",sermon:"설교",passage:"본문",prayer:"대표기도",offering:"헌금위원",duty:"담당",body:"내용",owner:"담당자",text:"기록",date:"날짜",at:"시간",by:"누가",rotation:"반 순서"};
+const LOG_SKIP={createdAt:1,updatedAt:1,presentNames:1};
+let logQ=[],logBusy=false,logT=null,setStampFn=null;
+function devId(){try{let d=localStorage.getItem("noname_dev");if(!d){d=Math.random().toString(16).slice(2,6);localStorage.setItem("noname_dev",d)}return d}catch(e){return "?"}}
+function nowStr(){const d=new Date();const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())}
+function shortV(v){if(v==null||v==="")return "(빈칸)";let t=typeof v==="string"?v:JSON.stringify(v);t=t.replace(/\s+/g," ");return t.length>40?t.slice(0,40)+"…":t}
+function logTarget(c,id,doc){doc=doc||{};if(c==="students"||c==="visitors")return doc.name||id;if(c==="events"||c==="notices")return doc.title||id;if(c==="attendance"||c==="sundays")return doc.date||id;if(c==="classnotes")return (doc.teacher?doc.teacher+" 반 ":"")+(doc.date||id);return id}
+function logChange(c,id,before,after){try{const del=after===null;const isNew=!before;const parts=[];
+ if(!del){const keys=new Set(Object.keys(before||{}).concat(Object.keys(after)));keys.forEach(k=>{if(LOG_SKIP[k]||k[0]==="_")return;const a=(before||{})[k],b=after[k];if(JSON.stringify(a==null?"":a)===JSON.stringify(b==null?"":b))return;parts.push((LOG_F[k]||k)+": "+(isNew?shortV(b):shortV(a)+" → "+shortV(b)))});if(!parts.length)return}
+ logPush({"시간":nowStr(),"구분":LOG_KO[c]||c,"대상":String(logTarget(c,id,del?before:after)),"동작":del?"삭제":(isNew?"추가":"수정"),"내용":parts.join(" / "),"기기":devId()})}catch(e){console.warn(e)}}
+function logAtt(date,add,rem,studs){try{const nm=id=>((studs||{})[id]||{}).name||id;const cls=[...new Set(add.concat(rem).map(id=>((studs||{})[id]||{}).teacher||"미배정"))];
+ const parts=[];if(add.length)parts.push("출석: "+add.map(nm).join(", "));if(rem.length)parts.push("취소: "+rem.map(nm).join(", "));if(!parts.length)return;
+ logPush({"시간":nowStr(),"구분":"출석","대상":date+" · "+cls.join(", ")+" 반","동작":rem.length&&!add.length?"취소":(add.length&&!rem.length?"출석":"출석·취소"),"내용":parts.join(" / "),"기기":devId()})}catch(e){console.warn(e)}}
+function logPush(e){logQ.push(e);clearTimeout(logT);logT=setTimeout(flushLog,1500)}
+async function flushLog(){if(logBusy||!logQ.length)return;logBusy=true;try{while(logQ.length){const e=logQ[0];const id="L"+e["시간"].replace(/\D/g,"")+"_"+Math.random().toString(36).slice(2,6);
+  try{const r=JSON.parse(await call("setDoc","log",id,JSON.stringify(e)));if(setStampFn)setStampFn(r.stamp);logQ.shift()}
+  catch(err){if(isPassErr(err)){logQ=[];break}clearTimeout(logT);logT=setTimeout(flushLog,8000);break}}}finally{logBusy=false}}
 function makeDb(){
  const cache={};COLS.forEach(c=>cache[c]={});
  const subs={};let stamp="",uiTag=null;
@@ -1233,17 +1260,21 @@ function makeDb(){
  async function reload(force){const r=JSON.parse(await call("loadAll",JSON.stringify(COLS)));stamp=r.stamp;seeUi(r.ui||"");const nv=r.ver||1;const vch=nv!==S.srvVer;S.srvVer=nv;apply(r.data,force||vch);writeCache(r.stamp,r.data,nv)}
  let busy=false;
  async function poll(full){if(busy||document.hidden)return;busy=true;try{if(full)await reload(false);else{const s=JSON.parse(await call("getStamp"));seeUi(s.ui||"");if(s.stamp!==stamp)await reload(false)}}catch(e){if(isPassErr(e))location.reload();else console.warn(e)}finally{busy=false}}
- const db={
+ setStampFn=v=>{stamp=v};
+ const db={acceptsMeta:true,
   collection:c=>({onSnapshot:(cb,err)=>{(subs[c]=subs[c]||[]).push(cb);return()=>{}}}),
   doc:path=>{const [c,id]=path.split("/");return{
    set:async d=>{
-    if(c==="attendance"){const before=new Set((cache.attendance[id]||{}).present||[]);const after=new Set(d.present||[]);
-     const add=[...after].filter(x=>!before.has(x));const rem=[...before].filter(x=>!after.has(x));
-     const r=JSON.parse(await call("patchAttendance",id,JSON.stringify(add),JSON.stringify(rem)));stamp=r.stamp;cache.attendance[id]=r.doc;emit("attendance");return}
-    const r=JSON.parse(await call("setDoc",c,id,JSON.stringify(d)));stamp=r.stamp;cache[c][id]=JSON.parse(JSON.stringify(d));emit(c)},
-   delete:async()=>{const r=JSON.parse(await call("deleteDoc",c,id));stamp=r.stamp;delete cache[c][id];emit(c)}}},
+    if(c==="attendance"){let add,rem;if(Array.isArray(d._add)||Array.isArray(d._rem)){add=(d._add||[]).slice();rem=(d._rem||[]).slice()}
+     else{const before=new Set((cache.attendance[id]||{}).present||[]);const after=new Set(d.present||[]);add=[...after].filter(x=>!before.has(x));rem=[...before].filter(x=>!after.has(x))}
+     if(!add.length&&!rem.length)return;
+     const r=JSON.parse(await call("patchAttendance",id,JSON.stringify(add),JSON.stringify(rem)));stamp=r.stamp;cache.attendance[id]=r.doc;emit("attendance");logAtt(id,add,rem,cache.students);return}
+    const before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;let data=stripMeta(d);
+    if(Array.isArray(d._ch)&&before){data=Object.assign({},before);d._ch.forEach(k=>{if(k in d)data[k]=d[k];else delete data[k]})}
+    const r=JSON.parse(await call("setDoc",c,id,JSON.stringify(data)));stamp=r.stamp;cache[c][id]=JSON.parse(JSON.stringify(data));emit(c);logChange(c,id,before,data)},
+   delete:async()=>{const before=cache[c][id]?JSON.parse(JSON.stringify(cache[c][id])):null;const r=JSON.parse(await call("deleteDoc",c,id));stamp=r.stamp;delete cache[c][id];emit(c);if(before)logChange(c,id,before,null)}}},
   prime:data=>{apply(data,true)},
-  start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(document.hidden){if(attHasUnsent())flushAtt()}else poll(false)})}
+  start:async primed=>{await reload(!primed);if(db.running)return;db.running=true;setInterval(()=>poll(false),12000);setInterval(()=>poll(true),300000);document.addEventListener("visibilitychange",()=>{if(document.hidden){if(attHasUnsent())flushAtt();flushLog()}else poll(false)})}
  };
  return db}
 
@@ -1253,7 +1284,7 @@ function hook(db){
  COLS.forEach(c=>{db.collection(c).onSnapshot(snap=>{const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});
    if(c==="info"){S.info=o.main?JSON.parse(JSON.stringify(o.main)):(S.info||{})}else if(c==="attendance"){S.loaded[c]=true;if(onAttSnap(o))return}else S[key[c]]=o;
    S.loaded[c]=true;if(ready())clearTimeout(bootTimer);
-   const ae=document.activeElement;if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&ae.type!=="checkbox")))return;render()},
+   const ae=document.activeElement;if(ae&&(ae.tagName==="TEXTAREA"||(ae.tagName==="INPUT"&&ae.type!=="checkbox")))return;softRender()},
   e=>{console.error(e);S.loaded[c]=true;render()})})}
 
 let DB=null,loading=false;
