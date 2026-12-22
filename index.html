@@ -611,6 +611,10 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 .hw-l b{font-size:13px;font-weight:800;color:var(--accent)}
 .hw-l span{font-size:13px;color:var(--muted)}
 .hw-week .hw-t{font-size:17px}
+/* 출석: 끌어서 여러 명 한 번에 */
+.dragzone{touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dragzone.dragging{touch-action:none}
+.dragzone.dragging .chip{transition:none}
 /* 홈 선생님 칸: 휴대폰 4칸 작게 */
 @media (max-width:639px){.home2 .tgrid,.tgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
  .tbtn{flex-direction:row;justify-content:center;gap:3px;min-height:40px;padding:6px 3px;border-radius:12px;min-width:0}
@@ -1021,7 +1025,7 @@ const root=$("tab-att");root.replaceChildren();
 const date=S.attDate;const act=active();
 const cnt=el("span",{class:"tag green"});
 root.append(el("div",{class:"row"},el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,-7);renderAtt()},text:"‹ 지난주"}),el("input",{type:"date",value:date,onchange:e=>{if(e.target.value){S.attDate=e.target.value;renderAtt()}}}),el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,7);renderAtt()},text:"다음주 ›"}),cnt));
-root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 눌러 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
+root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 누르거나 옆으로 끌어서 여러 명을 한 번에 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
 if(canStore())root.append(el("div",{class:"row",style:"margin:-4px 0 12px"},el("button",{class:"btn sm",onclick:()=>dayNotes(date),text:"이 주일 반 기록 모아 보기"})));
 const gw=el("div",{class:"att-groups"});root.append(gw);
 let chipEls=[],grpEls=[];
@@ -1029,6 +1033,21 @@ function paint(){const pp=present(date);cnt.textContent="출석 "+act.filter(s=>
  chipEls.forEach(([id,b])=>{const on=pp.has(id);b.classList.toggle("on",on);b.setAttribute("aria-pressed",on?"true":"false")});
  grpEls.forEach(([g,n,t,bd,sb])=>{n.textContent=g.filter(s=>pp.has(s.id)).length+" / "+g.length+" ";const k=classOps(date,t).length;if(bd){bd.textContent=String(k);bd.classList.toggle("hidden",!k)}if(sb)sb.classList.toggle("need",!!k);const gEl=bd&&bd.closest(".group");if(gEl)gEl.classList.toggle("dirty",!!k)})}
 S.attPaint=paint;S.attPaintDate=date;
+let dragSkipUntil=0;
+function dragSel(box){let st=null,target=null,seen=null,dragging=false,x0=0,y0=0,holdT=null,pid=null;
+ const chipAt=(x,y)=>{const e=document.elementFromPoint(x,y);const c=e&&e.closest&&e.closest(".chip");return c&&box.contains(c)&&!c.disabled?c:null};
+ const flip=c=>{if(!c||seen.has(c.dataset.id))return;seen.add(c.dataset.id);const s2=present(date);if(target)s2.add(c.dataset.id);else s2.delete(c.dataset.id);saveAtt(date,s2);paint();c.classList.remove("pop");void c.offsetWidth;c.classList.add("pop");try{navigator.vibrate&&navigator.vibrate(6)}catch(_){}};
+ const begin=()=>{if(dragging||!st)return;dragging=true;box.classList.add("dragging");seen=new Set();target=!present(date).has(st.dataset.id);flip(st)};
+ const end=()=>{clearTimeout(holdT);if(dragging){dragSkipUntil=Date.now()+400;box.classList.remove("dragging")}dragging=false;st=null;pid=null};
+ box.addEventListener("pointerdown",e=>{if(e.button>0)return;const c=e.target.closest&&e.target.closest(".chip");if(!c||c.disabled)return;st=c;pid=e.pointerId;x0=e.clientX;y0=e.clientY;dragging=false;clearTimeout(holdT);
+  if(e.pointerType!=="mouse")holdT=setTimeout(begin,320)});
+ box.addEventListener("pointermove",e=>{if(!st||e.pointerId!==pid)return;const dx=e.clientX-x0,dy=e.clientY-y0;
+  if(!dragging){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy))begin();else if(e.pointerType==="mouse"&&Math.hypot(dx,dy)>6)begin();else if(Math.abs(dy)>10){clearTimeout(holdT);st=null;return}}
+  if(dragging)flip(chipAt(e.clientX,e.clientY))});
+ box.addEventListener("touchmove",e=>{if(dragging){e.preventDefault();const t=e.touches[0];if(t)flip(chipAt(t.clientX,t.clientY))}},{passive:false});
+ ["pointerup","pointercancel","touchend"].forEach(n=>box.addEventListener(n,e=>{if(n==="pointercancel"&&dragging)return;end()}));
+ box.addEventListener("lostpointercapture",()=>{});
+ box.addEventListener("contextmenu",e=>{if(dragging||st)e.preventDefault()})}
 function groups(){const pp=present(date);gw.replaceChildren();chipEls=[];grpEls=[];
  const G={};act.forEach(s=>{const t=s.teacher||"미배정";(G[t]=G[t]||[]).push(s)});
  Object.keys(G).sort(sortT).forEach(t=>{const g=G[t].sort(byGradeName);
@@ -1038,7 +1057,7 @@ function groups(){const pp=present(date);gw.replaceChildren();chipEls=[];grpEls=
   grpEls.push([g,num,t,badge,saveBtn]);
   gw.append(el("div",{class:"group","data-t":t},el("div",{class:"group-h"},el("b",null,t==="미배정"?"미배정":t+" 반",cf?el("span",{class:"tag green",style:"margin-left:8px",text:"출석 완료 · "+hm(cf.at)}):null,(()=>{const L=g.map(x=>[x,absentStreak(x.id)]).filter(([x,n])=>n>=longWeeks());return L.length?el("span",{class:"long-note",text:"장결 "+L.map(([x,n])=>x.name+" "+n+"주").join(", ")}):null})()),el("span",{class:"muted",style:"font-size:13px"},num,
     cf?el("button",{class:"btn sm",onclick:()=>{setConf(date,t,false);groups()},text:"다시 고치기"}):[el("button",{class:"btn sm","data-act":"all",title:"전원 출석",onclick:()=>{const s=present(date);g.forEach(x=>s.add(x.id));saveAtt(date,s);paint()}},el("span",{class:"wide-only",text:"전원 출석"}),el("span",{class:"narrow-only",text:"전원"}))," ",saveBtn])),
-   el("div",{class:"chips"},g.map(s=>{const b=el("button",{class:"chip"+(pp.has(s.id)?" on":""),type:"button",disabled:!!cf,style:cf?"cursor:default;opacity:.85":null,"aria-pressed":pp.has(s.id)?"true":"false",onclick:()=>{if(cf)return;const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);paint();b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")},onanimationend:()=>b.classList.remove("pop")},el("span",{class:"cname",text:s.name}));chipEls.push([s.id,b]);return b})),t!=="미배정"&&canStore()?classNoteBox(date,t,g,cf):null))});
+   (()=>{const box=el("div",{class:"chips"+(cf?"":" dragzone")},g.map(s=>{const b=el("button",{class:"chip"+(pp.has(s.id)?" on":""),type:"button","data-id":s.id,disabled:!!cf,style:cf?"cursor:default;opacity:.85":null,"aria-pressed":pp.has(s.id)?"true":"false",onclick:()=>{if(cf||Date.now()<dragSkipUntil)return;const st=present(date);st.has(s.id)?st.delete(s.id):st.add(s.id);saveAtt(date,st);paint();b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")},onanimationend:()=>b.classList.remove("pop")},el("span",{class:"cname",text:s.name}));chipEls.push([s.id,b]);return b}));if(!cf)dragSel(box);return box})(),t!=="미배정"&&canStore()?classNoteBox(date,t,g,cf):null))});
  paint()}
 groups();
 if(S.attFocus){const ft=S.attFocus;S.attFocus=null;setTimeout(()=>{const gEl=[...gw.querySelectorAll(".group")].find(x=>x.dataset.t===ft);if(gEl){try{gEl.scrollIntoView({block:"start"})}catch(e){}gEl.classList.remove("flash");void gEl.offsetWidth;gEl.classList.add("flash")}},60)}
@@ -1238,7 +1257,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222043350";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261222065711";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
