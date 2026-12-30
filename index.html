@@ -365,6 +365,15 @@ section.enter{animation:enterUp .18s ease-out}
 #tab-notice .box{max-width:860px}
 .chip{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 @media (min-width:760px){.v-table{display:block}.vcards{display:none !important}}
+.vcards .vl{padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.vl-sum{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}.vl-sum span{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:13px}.vl-sum b{margin-right:3px}
+.vl-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--text);font:inherit;text-align:left;padding:11px 2px;min-height:50px;cursor:pointer}
+.vl-n{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vl-n b{font-size:16px}.vl-n small{color:var(--muted);margin-left:6px;font-size:13px}
+.vl.reg .vl-n b{color:var(--muted)}
+.vl-dots{display:flex;gap:4px}.vl-dots i{width:12px;height:12px;border-radius:50%;background:var(--chip);border:1px solid var(--line)}.vl-dots i.on{background:var(--green);border-color:var(--green)}
+.vl-chev{color:var(--muted);font-size:18px;transition:transform .15s}.vl.open .vl-chev{transform:rotate(90deg)}
+.vl-b{display:none;padding:0 2px 12px}.vl.open .vl-b{display:block}
+@media (prefers-reduced-motion:reduce){.vl-chev{transition:none}}
 .v-table .btn.sm.on{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
 @media (min-width:760px){.sun-table{display:block}.suncards{display:none !important}}
 .qn{display:inline-flex;gap:4px;align-items:center}
@@ -1352,15 +1361,25 @@ root.append(el("div",{class:"scroll v-table"},el("table",{class:"tbl"},el("tr",n
    el("button",{class:"btn sm primary",disabled:wkDone(v)<3,title:wkDone(v)<3?"3주차까지 마치면 등록할 수 있어요":"재적 명단에 올리기",onclick:()=>regV(v),text:wkDone(v)<3?"교육 "+wkDone(v)+"/3":"등록"}),
    el("button",{class:"btn sm",onclick:()=>openVisitor(v.id),text:"고치기"}),
    el("button",{class:"btn sm danger",onclick:()=>delV(v),text:"삭제"}))))))));
-root.append(el("div",{class:"vcards"},V.map(v=>{const done=["w1","w2","w3"].filter(k=>v[k]).length;
- return el("div",{class:"vc"+(v.registered?" reg":"")},
-  el("div",{class:"sc-h"},el("button",{class:"btn sm ghost",style:"font-weight:700;font-size:16px;color:var(--text);padding:0",onclick:()=>openVisitor(v.id),text:v.name}),
-   el("span",{class:"tag",text:v.grade||"학년 모름"}),v.registered?el("span",{class:"tag green",text:"등록됨"}):el("span",{class:"muted",style:"font-size:12px",text:"교육 "+done+"/3"}),
-   el("button",{class:"btn sm ghost",style:"margin-left:auto",onclick:()=>openVisitor(v.id),text:"고치기"})),
-  el("div",{class:"sc-s muted"},"처음 온 날 "+(v.firstVisit?md(v.firstVisit):"–")+" · 인도자 "+(v.leader||"–")),
-  el("div",{class:"wks"},wk(v,"w1",1),wk(v,"w2",2),wk(v,"w3",3)),
-  v.registered?el("div",{class:"row",style:"margin:10px 0 0"},el("button",{class:"btn",style:"flex:1",onclick:()=>unregV(v),text:"등록 취소"})):el("div",{class:"row",style:"margin:10px 0 0"},el("button",{class:"btn primary",style:"flex:1",disabled:done<3,onclick:()=>regV(v),text:done<3?"3주차까지 마치면 등록할 수 있어요":"등록"}),
-   el("button",{class:"btn danger",onclick:()=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[v.id];write("visitors/"+v.id,r=>r.delete());renderVisit()},text:"삭제"})))})));
+{/* 폰: 한 줄 목록, 누르면 펼치기 */
+ const VO=S.vOpen||(S.vOpen=new Set());const act0=V.filter(v=>!v.registered);
+ const VL=V.slice().sort((a,b)=>(a.registered?1:0)-(b.registered?1:0)||wkDone(b)-wkDone(a)||(b.firstVisit||"").localeCompare(a.firstVisit||""));
+ root.append(el("div",{class:"vcards"},
+  el("div",{class:"vl-sum"},el("span",null,el("b",{text:act0.length+"명"}),"교육 중"),el("span",null,el("b",{text:act0.filter(v=>wkDone(v)>=3).length+"명"}),"등록할 수 있어요"),el("span",null,el("b",{text:V.filter(v=>v.registered).length+"명"}),"등록됨")),
+  VL.map(v=>{const done=wkDone(v);const open=VO.has(v.id);let row;
+   const toggle=()=>{VO.has(v.id)?VO.delete(v.id):VO.add(v.id);const o=VO.has(v.id);row.classList.toggle("open",o);hd.setAttribute("aria-expanded",o?"true":"false")};
+   const hd=el("button",{type:"button",class:"vl-h","aria-expanded":open?"true":"false",onclick:toggle},
+    el("span",{class:"vl-n"},el("b",{text:v.name}),el("small",{text:(v.grade||"학년 모름")+(v.registered?" · 등록됨":done>=3?" · 등록할 수 있어요":"")})),
+    el("span",{class:"vl-dots","aria-label":"교육 "+done+"/3"},["w1","w2","w3"].map(k=>el("i",{class:v[k]?"on":null}))),
+    el("span",{class:"vl-chev","aria-hidden":"true",text:"›"}));
+   row=el("div",{class:"vc vl"+(open?" open":"")+(v.registered?" reg":"")},hd,
+    el("div",{class:"vl-b"},
+     el("div",{class:"sc-s muted"},"처음 온 날 "+(v.firstVisit?md(v.firstVisit):"–")+" · 인도자 "+(v.leader||"–")),
+     el("div",{class:"wks"},wk(v,"w1",1),wk(v,"w2",2),wk(v,"w3",3)),
+     v.registered?el("div",{class:"row",style:"margin:10px 0 0"},el("button",{class:"btn",style:"flex:1",onclick:()=>unregV(v),text:"등록 취소"}),el("button",{class:"btn",onclick:()=>openVisitor(v.id),text:"고치기"})):
+      el("div",{class:"row",style:"margin:10px 0 0"},el("button",{class:"btn primary",style:"flex:1",disabled:done<3,onclick:()=>regV(v),text:done<3?"교육 "+done+"/3":"등록"}),el("button",{class:"btn",onclick:()=>openVisitor(v.id),text:"고치기"}),
+       el("button",{class:"btn danger",onclick:()=>{if(!confirm(v.name+" 방문자 기록을 지울까요?"))return;delete S.visitors[v.id];write("visitors/"+v.id,r=>r.delete());renderVisit()},text:"삭제"}))));
+   return row})))}
 root.append(el("p",{class:"muted",style:"font-size:13px",text:"주차 칸은 출석 탭에서 고른 주일("+md(S.attDate)+") 날짜로 찍혀요. 한 번 더 누르면 지워져요."}));
 }
 
@@ -1376,7 +1395,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230145250";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230145948";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
