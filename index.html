@@ -715,7 +715,7 @@ function recY(id,d,y){if(!d)return null;const fy=Number(d.fromYear)||0;if(fy&&y<
  if(y<=Y0)return{teacher:d.teacher||"",grade:d.grade||"",status:d.status||""};
  let r;if(d["status_"+y])r={teacher:d["teacher_"+y]||"",grade:d["grade_"+y]||"",status:d["status_"+y]};
  else if(SEEDM[y]&&SEEDM[y][id])r=Object.assign({},SEEDM[y][id]);
- else{const q=recY(id,d,y-1);if(!q)return null;r=q.status==="졸업"||q.grade==="고3"?{teacher:"",grade:q.grade,status:"졸업"}:{teacher:"",grade:NEXTG[q.grade]||q.grade,status:q.status}}
+ else{const q=recY(id,d,y-1);if(!q)return null;const lateAdd=String(d.createdAt||"").slice(0,7)===(y-1)+"-12"&&!(SEEDM[y-1]&&SEEDM[y-1][id]);r=q.status==="졸업"||q.grade==="고3"?{teacher:"",grade:q.grade,status:"졸업"}:{teacher:lateAdd?q.teacher:"",grade:NEXTG[q.grade]||q.grade,status:q.status}}
  return r.status==="제외"?null:r}
 function viewOf(id,y){const d=S.students[id];const r=recY(id,d,y||S.yv);return r?Object.assign({id},d,r):null}
 function list(y){y=y||S.yv;const o=[];for(const id in S.students){const v=viewOf(id,y);if(v)o.push(v)}return o}
@@ -797,7 +797,18 @@ window.addEventListener("resize",()=>moveInd(false));if(document.fonts&&document
 function ready(){return COLS.every(c=>S.loaded[c])}
 let lastTouch=0;["pointerdown","touchstart","click"].forEach(t=>document.addEventListener(t,()=>{lastTouch=Date.now()},true));document.addEventListener("keydown",()=>{lastTouch=Date.now()},true);
 let softT=null;function softRender(){clearTimeout(softT);const w=2200-(Date.now()-lastTouch);if(w>0){softT=setTimeout(softRender,Math.min(w+150,2400));return}render()}
-function render(){if(!ready())return;if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
+/* 12/30 요청: 두 학생을 2026 명단에서도 장결로. 12/31까지만, 아직 재적일 때 한 번 */
+const FIX_LONG_1230=["s015","s036"];let fixDone=false;
+function fixOnce(){if(fixDone)return;fixDone=true;if(TODAY>="2027-01-01")return;{const f=FIX_ATT_1230;attPatch(f.dates.filter(d=>S.att[d]),f.sid,false)}FIX_LONG_1230.forEach(id=>{const cur=S.students[id];if(!cur||cur.status!=="재적")return;const v=Object.assign({},cur,{status:"장결",longSince:cur.longSince||TODAY});S.students[id]=v;write("students/"+id,r=>r.set(Object.assign({},v,{_ch:["status","longSince"]})))})}
+/* 방문자 등록: 방문한 주(처음 온 날·1~3주차)에 이미 출석 기록이 있으면 그 주 출석에 넣어요. 등록 취소면 빼요. */
+function visitDates(v){return [...new Set([v.firstVisit,v.w1,v.w2,v.w3].filter(d=>d&&S.att[d]))]}
+function attPatch(dates,sid,on){dates.forEach(d=>{const cur=new Set((S.att[d]&&S.att[d].present)||[]);if(cur.has(sid)===on)return;on?cur.add(sid):cur.delete(sid);S.att[d]=Object.assign({},S.att[d]||{},{date:d,present:[...cur]});
+ write("attendance/"+d,ref=>ref.set({date:d,present:[...cur],updatedAt:new Date().toISOString(),_add:on?[sid]:[],_rem:on?[]:[sid]}))})}
+/* 12/30 요청: 12/30 23:43에 넣었던 출석을 다시 빼요. 등록 전에 온 주는 방문자로 세요. */
+const FIX_ATT_1230={sid:"s_mya8cuzon8ri9",dates:["2026-12-13","2026-12-20","2026-12-27"]};
+function regDay(v){const st=v&&v.registered&&S.students[v.registered];if(!st||!st.createdAt)return "";const t=new Date(st.createdAt);return isNaN(t)?"":ymd(t)}
+function visitorOn(v,d){if(!(v.firstVisit===d||["w1","w2","w3"].some(k=>v[k]===d)))return false;if(!v.registered)return true;const r=regDay(v);return !r||r>d}
+function render(){if(!ready())return;fixOnce();if(document.querySelector(".sheet"))return;$("boot").classList.add("hidden");paintTabs();({home:renderHome,notice:renderNotice,cal:renderCal,sun:renderSun,att:renderAtt,db:renderDb,visit:renderVisit,info:renderInfo})[S.tab]()}
 
 function sheet(title,body,actions){const sh=el("div",{class:"sheet",onclick:e=>{if(e.target===sh)close()}});function close(){sh.remove();sheetGone();render()}
  sh.append(el("div",{class:"sheet-in"},el("h2",{style:"margin-top:0",text:title}),body,el("div",{class:"row",style:"margin-top:16px;justify-content:space-between"},actions(close))));document.body.append(sh);document.body.classList.add("sheet-open");fitSheets();const f=sh.querySelector("input,textarea");if(f)f.focus();return close}
@@ -839,7 +850,7 @@ const sec=(title,sub,go,...body)=>el("section",{class:"hs"},el("button",{class:"
 const wrap=el("div",{class:"home2"});root.append(wrap);
 // ① 이번 주일 출석
 {const cd=lastSunday(new Date());const pp=present(cd);const G={};act.forEach(s=>{if(s.teacher)(G[s.teacher]=G[s.teacher]||[]).push(s)});
- const cfm=confOf(cd);const allT=Object.keys(G).sort(sortT);const done=allT.filter(t=>cfm[t]);const notYet=allT.filter(t=>!cfm[t]);const n=act.filter(s=>pp.has(s.id)).length;const visL=Object.values(S.visitors||{}).filter(v=>!v.registered&&(v.firstVisit===cd||["w1","w2","w3"].some(k=>v[k]===cd)));const nv=visL.length;const tot=n+nv;
+ const cfm=confOf(cd);const allT=Object.keys(G).sort(sortT);const done=allT.filter(t=>cfm[t]);const notYet=allT.filter(t=>!cfm[t]);const n=act.filter(s=>pp.has(s.id)).length;const visL=Object.values(S.visitors||{}).filter(v=>visitorOn(v,cd));const nv=visL.length;const tot=n+nv;
  const tm=at=>{const d=new Date(at);return isNaN(d)?"":pad(d.getHours())+":"+pad(d.getMinutes())};
  const goAtt=()=>{S.attDate=cd;goTab("att")};
  wrap.append(sec("이번 주일 출석",KD(cd)+" 주일 · "+(allT.length&&!notYet.length?"모든 반 출석 완료":"출석 완료 "+done.length+" / "+allT.length+"반"),goAtt,
@@ -1365,7 +1376,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230140348";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230145250";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
