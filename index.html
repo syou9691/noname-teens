@@ -129,7 +129,6 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-bg);borde
 .rot{color:var(--muted);font-style:italic}
 #tabs{scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
 .tbl td input{max-width:100%}
-#themeBtn .tn{display:none}
 .hdr-r{display:flex;align-items:center;gap:8px;flex:none}
 .ysel{appearance:none;-webkit-appearance:none;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font:inherit;font-size:14px;font-weight:600;padding:6px 26px 6px 12px;margin:0;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 14px) 52%,calc(100% - 9px) 52%;background-size:5px 5px;background-repeat:no-repeat}
 html[data-past="1"] .ysel{border-color:var(--amber,#c8891c);color:var(--amber,#c8891c)}
@@ -147,7 +146,6 @@ img,svg{max-width:100%}
  header #logo{width:44px;height:44px;border-radius:12px}header .lg{height:32px}
  #themeBtn{padding:5px 10px !important;font-size:12px}
  .ysel{font-size:13px;padding:5px 22px 5px 10px}.hdr-r{gap:6px}
- #themeBtn .tw{display:none}
  .tabbtn{padding:10px 11px;font-size:14px}
  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
  .card{padding:12px}.card .v{font-size:22px}
@@ -704,7 +702,7 @@ function lines(t){return String(t||"").split("\n").map(x=>x.trim()).filter(Boole
 
 const THEME_KEY="noname_theme";
 function curTheme(){const t=document.documentElement.dataset.theme;if(t)return t;return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}
-function paintTheme(){const d=curTheme()==="dark";$("themeBtn").replaceChildren(el("span",{class:"tw",text:d?"라이트 모드":"다크 모드"}),el("span",{class:"tn",text:d?"라이트":"다크"}))}
+function paintTheme(){$("themeBtn").textContent=curTheme()==="dark"?"라이트 모드":"다크 모드"}
 (function(){let t=null;try{t=localStorage.getItem(THEME_KEY)}catch(e){}if(t)document.documentElement.dataset.theme=t;paintTheme();
  $("themeBtn").addEventListener("click",()=>{const n=curTheme()==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem(THEME_KEY,n)}catch(e){}paintTheme()})})();
 const ROT_DEFAULT={start:"2026-12-20",order:[]};
@@ -988,17 +986,13 @@ function renderSun(){
 const root=$("tab-sun");root.replaceChildren();
 const ns=nextSunday();const view=S.sunView||"next";
 const tabBtn=(k,t)=>el("button",{class:"btn sm"+(view===k?" primary":""),onclick:()=>{S.sunView=k;renderSun()},text:t});
-let ds=[];const nsY=yr(ns);const sy=S.sunY||nsY;const yEnd=lastSunday(parse(sy+"-12-31"));
+let ds=[];
 if(view==="next"){const more=S.sunMore||0;let end=addDays(ns,7*(26+more));Object.keys(S.sundays).forEach(d=>{if(d>end)end=d});for(let d=ns;d<=end;d=addDays(d,7))ds.push(d)}
 else{for(let d=SUN_START;d<ns;d=addDays(d,7))ds.push(d);ds.reverse()}
-ds=ds.filter(d=>yr(d)===sy);
-const sunYears=[];for(let y=yr(SUN_START);y<=Math.max(nsY,...Object.keys(S.sundays).map(yr));y++)sunYears.push(y);
-const yBtn=y=>el("button",{type:"button",class:"seg-b"+(y===sy?" on":""),"aria-pressed":y===sy?"true":"false",onclick:()=>{S.sunY=y;S.sunMore=0;if(y<nsY)S.sunView="past";else if(y>nsY||S.sunView==="past"&&y===nsY&&!(addDays(ns,-7)>=y+"-01-01"))S.sunView="next";renderSun()},text:y+"년"});
-root.append(el("div",{class:"seg sun-years",role:"group","aria-label":"연도"},sunYears.map(yBtn)));
 root.append(el("div",{class:"row"},tabBtn("next","이번 주일부터"),tabBtn("past","지난 주일"+(ds.length&&view==="past"?" · "+ds.length:"")),
  el("button",{class:"btn",style:"margin-left:auto",onclick:openRotation,text:"반 순서"})));
 {const miss=rotMissing(ns);if(miss.length)root.append(el("div",{class:"ybar past rot-miss"},el("span",{text:miss.map(t=>t+" 반").join(", ")+"이 대표기도·헌금 순서에 아직 없어요."}),el("button",{class:"btn sm",type:"button",onclick:openRotation,text:"순서 정하기"})))}
-root.append(el("p",{class:"muted",style:"font-size:13px;margin:0 0 10px",text:view==="next"?"반에서 대표기도와 헌금위원이 정해지면 이름을 적고 '확인'을 눌러 주세요. 설교 제목·본문은 각 주일의 '예배 정보'를 눌러 적어요.":(sy===yr(SUN_START)?"12월 6일부터 ":"")+sy+"년 지난 주일이에요. 최근 주일이 위에 있어요."}));
+root.append(el("p",{class:"muted",style:"font-size:13px;margin:0 0 10px",text:view==="next"?"반에서 대표기도와 헌금위원이 정해지면 이름을 적고 '확인'을 눌러 주세요. 설교 제목·본문은 각 주일의 '예배 정보'를 눌러 적어요.":"12월 6일부터 지난 주일이에요. 최근 주일이 위에 있어요."}));
 const extraOf=d=>{const s=S.sundays[d]||{};return [...new Set([s.note].concat(onDate(d).map(e=>e.title)).filter(Boolean))].join(" · ")};
 const dlabel=d=>(d.slice(0,4)!==TODAY.slice(0,4)?d.slice(2,4)+"년 ":"")+md(d);
 // 넓은 화면: 표
@@ -1013,8 +1007,8 @@ root.append(el("div",{class:"suncards"},ds.map(d=>{const s=S.sundays[d]||{};cons
    el("div",{class:"sc-h"},el("b",{text:dlabel(d)}),d===ns?el("span",{class:"tag green",text:"이번 주"}):null,classCell(d),el("button",{class:"btn sm ghost",style:"margin-left:auto",onclick:()=>openSunday(d,true),text:"예배 정보"})),
    el("div",{class:"sc-s"},s.sermon?el("span",{text:s.sermon+(s.passage?" · "+s.passage:"")}):el("span",{class:"muted",text:"설교 정보 없음"})),
    el("div",{class:"sc-f"},el("label",null,el("span",{text:"대표기도"}),quickName(d,"prayer",true)),el("label",null,el("span",{text:"헌금위원"}),quickName(d,"offering",true))))})));
-if(view==="next"&&ds.length&&ds[ds.length-1]<yEnd)root.append(el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"btn sm",onclick:()=>{S.sunMore=(S.sunMore||0)+26;renderSun()},text:"더 보기"})));
-else if(!ds.length)root.append(el("div",{class:"notice",style:"margin-top:8px",text:view==="next"?sy+"년에는 남은 주일이 없어요. 지난 주일을 눌러 보세요.":sy+"년에는 아직 지난 주일이 없어요."}));
+if(view==="next")root.append(el("div",{class:"row",style:"margin-top:8px"},el("button",{class:"btn sm",onclick:()=>{S.sunMore=(S.sunMore||0)+26;renderSun()},text:"더 보기"})));
+else if(!ds.length)root.append(el("div",{class:"notice",style:"margin-top:8px",text:"아직 지난 주일이 없어요."}));
 if(S.sunFocus){const f=S.sunFocus;S.sunFocus=null;setTimeout(()=>{const inp=[...root.querySelectorAll('[data-d="'+f.date+'"][data-k="'+f.key+'"]')].find(x=>x.offsetParent!==null)||root.querySelector('[data-d="'+f.date+'"][data-k="'+f.key+'"]');if(!inp)return;
  const box=inp.closest(".sc,tr")||inp;try{box.scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"})}catch(e){}box.classList.remove("flash");void box.offsetWidth;box.classList.add("flash")},80)}
 }
@@ -1311,7 +1305,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230133735";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230135157";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
