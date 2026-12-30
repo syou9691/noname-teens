@@ -135,6 +135,38 @@ html[data-past="1"] .ysel{border-color:var(--amber,#c8891c);color:var(--amber,#c
 .ybar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .ybar.past{border-color:var(--amber,#c8891c)}
 .rot-miss{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.att-seg{display:inline-flex;padding:3px;border-radius:999px;background:var(--chip);gap:2px;margin:0 0 12px}
+.att-seg button{border:0;background:transparent;border-radius:999px;padding:7px 16px;min-height:38px;font:inherit;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
+.att-seg button.on{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.st-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px;max-width:720px}
+.st-sum div{background:var(--chip);border-radius:12px;padding:9px 12px}
+.st-sum b{display:block;font-size:22px;line-height:1.15}.st-sum small{color:var(--muted);font-size:12px}
+.st-sum .a b{color:var(--amber)}.st-sum .r b{color:var(--red)}
+.st-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 0 4px;scrollbar-width:none}.st-chips::-webkit-scrollbar{display:none}
+.st-chip{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:7px 13px;min-height:38px;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.st-chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.st-chip.warn{margin-left:6px;border-color:var(--red)}.st-chip.warn.on{background:var(--red);border-color:var(--red);color:#fff}
+.st-legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:0 0 10px;align-items:center}
+.st-legend .lg{display:inline-block;width:12px;height:12px;border-radius:4px;background:var(--chip);border:1px solid var(--line);vertical-align:-2px;margin-right:4px}
+.st-legend .lg.p{background:var(--green);border-color:var(--green)}.st-legend .lg.x{background:var(--red-bg);border-color:var(--red)}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,400px),1fr));gap:10px;align-items:start}
+.st-grid.one{grid-template-columns:minmax(0,720px)}
+.st-card{border:1px solid var(--line);border-radius:12px;padding:10px 10px 6px}
+.st-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 6px;font-size:15px}.st-h .muted{font-size:13px}
+.st-scroll{overflow-x:auto}
+.st-tbl{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+.st-tbl th{font-size:11px;color:var(--muted);font-weight:600;padding:2px 2px 6px;text-align:center;white-space:nowrap}
+.st-tbl td{padding:3px 2px;border-top:1px solid var(--line);text-align:center}
+.st-tbl .nm{text-align:left;padding-right:6px;width:5.2em}
+.st-name{border:0;background:none;padding:4px 0;font:inherit;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap;max-width:6em;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.st-tbl td.c i{display:block;width:18px;height:18px;margin:auto;border-radius:5px;background:var(--chip)}
+.st-tbl td.c.p i{background:var(--green)}
+.st-tbl td.c.na{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 5px);opacity:.6}
+.st-tbl td.c.x i{background:var(--red-bg);box-shadow:inset 0 0 0 1.5px var(--red)}
+.st-tbl td.sk{font-weight:700;font-size:12px;color:var(--muted);white-space:nowrap;width:3em}
+.st-tbl td.sk.a{color:var(--amber)}.st-tbl td.sk.r{color:var(--red)}
+.st-tbl tr.warn td{background:var(--red-bg)}.st-tbl tr.warn td:first-child{border-radius:6px 0 0 6px}.st-tbl tr.warn td:last-child{border-radius:0 6px 6px 0}
+@media (max-width:480px){.st-tbl td.c i{width:15px;height:15px}.st-sum b{font-size:19px}.st-sum div{padding:8px}}
 .sun-years{display:inline-flex;padding:3px;border-radius:999px;background:var(--panel);border:1px solid var(--line);gap:2px;margin:0 0 10px}
 .sun-years .seg-b{border:0;background:transparent;color:var(--muted);font:inherit;font-size:14px;font-weight:600;padding:6px 16px;border-radius:999px;cursor:pointer;min-height:34px}
 .sun-years .seg-b.on{background:var(--bg);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -782,7 +814,8 @@ function setConf(date,teacher,on){const cur=confOf(date);const c=Object.assign({
  const cid=date+"_"+hexOf(teacher).slice(0,60);const v={date,teacher,on:on?"1":"",at:on?c[teacher].at:new Date().toISOString()};S.attconf[cid]=v;write("attconfirm/"+cid,r=>r.set(v));
  const lg=S.attconf[date];if(!on&&lg&&lg.classes&&lg.classes[teacher]){const nl={date,classes:Object.assign({},lg.classes)};delete nl.classes[teacher];S.attconf[date]=nl;write("attconfirm/"+date,r=>r.set(Object.assign({},nl,{_ch:["date"],_sub:{classes:{[teacher]:null}}})))}}
 function hm(iso){const d=new Date(iso);return md(ymd(d))+" "+pad(d.getHours())+":"+pad(d.getMinutes())}
-function absentStreak(id){const ds=attDates().reverse();let n=0;for(const d of ds){if(present(d).has(id))break;n++}return n}
+const _actC={t:0,m:{}};function actSet(y){const now=Date.now();if(now-_actC.t>400){_actC.t=now;_actC.m={}}return _actC.m[y]||(_actC.m[y]=new Set(active(y).map(s=>s.id)))}
+function absentStreak(id){const ds=attDates().reverse();let n=0;for(const d of ds){if(present(d).has(id)||!actSet(yr(d)).has(id))break;n++}return n}
 function lastN(id,n){return attDates().slice(-n).map(d=>present(d).has(id))}
 function birthdaysIn(year){return list(Math.max(Y0,year)).filter(s=>/^\d{2}-\d{2}$/.test(s.birthday||"")&&s.status!=="졸업").map(s=>({virtual:true,title:s.name+" 생일",kind:"생일",start:year+"-"+s.birthday,end:"",sid:s.id}))}
 function eventsList(){return Object.entries(S.events).map(([id,e])=>Object.assign({id},e))}
@@ -1060,11 +1093,38 @@ function flushAtt(date,t){const L=attLocal[date];const ops=classOps(date,t);if(!
   else setState("저장하지 못했어요. 인터넷을 확인하고 다시 눌러 주세요.");return ok})}
 function mergeAtt(o){Object.keys(attLocal).forEach(d=>{const L=attLocal[d];if(!L.ops.size)return;const st=new Set((o[d]&&o[d].present)||[]);L.ops.forEach((v,id)=>v?st.add(id):st.delete(id));o[d]=Object.assign({},o[d]||{},{date:d,present:[...st]})});return o}
 function onAttSnap(o){S.att=mergeAtt(o);if(S.tab==="att"&&S.attPaint&&S.attPaintDate===S.attDate&&ready()&&!document.querySelector(".sheet")){S.attPaint();return true}return false}
+/* 출석 현황: 반을 골라 한 반씩, 최근 8번 주일 출석과 연속 결석 */
+function attStat(root,date,act){const ds=attDates().filter(d=>d<=date);const W=ds.slice(-8);const P={};ds.forEach(d=>P[d]=present(d));
+ const AY={};const inAct=(id,d)=>{const y=yr(d);if(!AY[y])AY[y]=new Set(active(y).map(s=>s.id));return AY[y].has(id)};
+ const streak=id=>{let n=0;for(let i=ds.length-1;i>=0;i--){if(P[ds[i]].has(id)||!inAct(id,ds[i]))break;n++}return n};
+ const L=act.map(s=>Object.assign({streak:streak(s.id)},s));const lw=longWeeks();const last=W[W.length-1];
+ const G={};L.forEach(s=>{const t=s.teacher||"미배정";(G[t]=G[t]||[]).push(s)});const TS=Object.keys(G).sort(sortT);
+ let f="";try{f=localStorage.getItem("noname_statT")||""}catch(e){}if(f&&f!=="전체"&&!G[f])f="";S.statT=S.statT!=null&&(S.statT==="전체"||G[S.statT])?S.statT:(f||"전체");
+ if(S.statOnly==null){let o="";try{o=localStorage.getItem("noname_statOnly")||""}catch(e){}S.statOnly=o==="1"}
+ const w2=L.filter(s=>s.streak>=2).length,wl=L.filter(s=>s.streak>=lw).length,here=last?L.filter(s=>P[last].has(s.id)).length:0;
+ root.append(el("div",{class:"st-sum"},el("div",null,el("b",{text:last?here+" / "+L.length:"–"}),el("small",{text:last?md(last)+" 출석":"출석 기록 없음"})),el("div",{class:"a"},el("b",{text:w2+"명"}),el("small",{text:"2주 넘게 연속 결석"})),el("div",{class:"r"},el("b",{text:wl+"명"}),el("small",{text:lw+"주 넘게 (장결 후보)"}))));
+ const body=el("div");
+ const chips=el("div",{class:"st-chips"});
+ function paint(){chips.replaceChildren(...["전체"].concat(TS).map(t=>el("button",{type:"button",class:"st-chip"+(S.statT===t?" on":""),"aria-pressed":S.statT===t?"true":"false",onclick:()=>{S.statT=t;try{localStorage.setItem("noname_statT",t)}catch(e){}paint()}},t==="전체"||t==="미배정"?t:t+" 반")),
+   el("button",{type:"button",class:"st-chip warn"+(S.statOnly?" on":""),"aria-pressed":S.statOnly?"true":"false",onclick:()=>{S.statOnly=!S.statOnly;try{localStorage.setItem("noname_statOnly",S.statOnly?"1":"")}catch(e){}paint()}},"연속 결석만"));
+  const show=S.statT==="전체"?TS:[S.statT];body.replaceChildren();
+  if(!W.length){body.append(el("div",{class:"notice",text:"아직 출석 기록이 없어요. 체크하기에서 저장하면 여기에 쌓여요."}));return}
+  const cards=show.map(t=>{let g=G[t].slice().sort((a,b)=>b.streak-a.streak||byGradeName(a,b));const tot=g.length,h=g.filter(s=>P[last].has(s.id)).length;if(S.statOnly)g=g.filter(s=>s.streak>=2);if(S.statOnly&&!g.length)return null;
+   return el("div",{class:"st-card"},el("div",{class:"st-h"},el("b",{text:t==="미배정"?"미배정":t+" 반"}),el("span",{class:"muted",text:md(last)+" "+h+" / "+tot})),
+    el("div",{class:"st-scroll"},el("table",{class:"st-tbl"},el("tr",null,el("th",{class:"nm",text:"이름"}),W.map(d=>el("th",{text:md(d)})),el("th",{text:"연속"})),
+     g.map(s=>{const tail=s.streak>=2?Math.min(s.streak,W.length):0;return el("tr",{class:s.streak>=2?"warn":null},el("td",{class:"nm"},el("button",{type:"button",class:"st-name",onclick:()=>openStudent(s.id),text:s.name})),
+      W.map((d,i)=>{const on=P[d].has(s.id);if(!on&&!inAct(s.id,d))return el("td",{class:"c na",title:md(d)+" 그때는 명단에 없음"});return el("td",{class:"c"+(on?" p":(i>=W.length-tail?" x":"")),title:md(d)+(on?" 출석":" 결석")},el("i"))}),
+      el("td",{class:"sk"+(s.streak>=lw?" r":s.streak>=2?" a":""),text:s.streak>=2?s.streak+"주":s.streak===1?"1주":"–"}))}))))}).filter(Boolean);
+  body.append(cards.length?el("div",{class:"st-grid"+(show.length===1?" one":"")},cards):el("div",{class:"notice",text:"연속으로 빠진 학생이 없어요."}))}
+ root.append(chips,el("div",{class:"st-legend"},el("span",null,el("i",{class:"lg p"}),"출석"),el("span",null,el("i",{class:"lg x"}),"연속 결석"),el("span",null,el("i",{class:"lg"}),"결석"),el("span",{text:"최근 "+W.length+"번 주일 · 이름을 누르면 학생 정보"})),body);paint()}
 function renderAtt(){
 const root=$("tab-att");root.replaceChildren();
 const date=S.attDate;const act=active(yr(date));
 const cnt=el("span",{class:"tag green"});
 root.append(el("div",{class:"row"},el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,-7);renderAtt()},text:"‹ 지난주"}),el("input",{type:"date",value:date,onchange:e=>{if(e.target.value){S.attDate=e.target.value;renderAtt()}}}),el("button",{class:"btn sm",onclick:()=>{S.attDate=addDays(S.attDate,7);renderAtt()},text:"다음주 ›"}),cnt));
+{let v="check";try{v=localStorage.getItem("noname_attView")||"check"}catch(e){}S.attView=S.attView||v;}if(S.attFocus)S.attView="check";
+root.append(el("div",{class:"att-seg",role:"group","aria-label":"출석 보기"},[["check","체크하기"],["stat","현황 보기"]].map(([k,t])=>el("button",{type:"button",class:S.attView===k?"on":null,"aria-pressed":S.attView===k?"true":"false",onclick:()=>{if(S.attView===k)return;S.attView=k;try{localStorage.setItem("noname_attView",k)}catch(e){}renderAtt()}},t))));
+if(S.attView==="stat"){S.attPaint=null;attStat(root,date,act);cnt.textContent="";return}
 root.append(el("p",{class:"muted",style:"font-size:13px;margin:-4px 0 12px",text:"이름을 누르거나, 끌어서 네모로 여러 명을 한 번에 체크한 다음, 반마다 '저장하고 출석 완료'를 눌러야 저장돼요. 저장하면 우리 반 학생만 저장되고 다른 반은 건드리지 않아요."}));
 if(canStore())root.append(el("div",{class:"row",style:"margin:-4px 0 12px"},el("button",{class:"btn sm",onclick:()=>dayNotes(date),text:"이 주일 반 기록 모아 보기"})));
 const gw=el("div",{class:"att-groups"});root.append(gw);
@@ -1305,7 +1365,7 @@ const bootTimer=setTimeout(()=>{if(!ready())$("boot").textContent="구글 시트
 const PASS_KEY="noname_pass";
 function getPass(){try{return localStorage.getItem(PASS_KEY)||""}catch(e){return window.__pass||""}}
 function setPass(p){window.__pass=p;try{localStorage.setItem(PASS_KEY,p)}catch(e){}}
-const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230135157";
+const API_URL="https://script.google.com/macros/s/AKfycbyUmI_n9L5aObJHiXwrPvBfPkXbNFPsTTnKim_41y-gFobb_7HKqpTHXIeyrcrRAM3u/exec";const BUILD="20261230140348";
 async function call(fn,...args){let r;
  try{r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({fn,args:[getPass(),...args]}),redirect:"follow",keepalive:fn==="patchAttendance"})}
  catch(e){throw new Error("NETWORK "+(e&&e.message||e))}
